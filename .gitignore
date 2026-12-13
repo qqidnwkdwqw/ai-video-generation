@@ -1,0 +1,56 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs and caches
+*.log
+.cache/
+cache/
+temp/
+tmp/
+
+# Model weights and checkpoints
+*.safetensors
+*.ckpt
+*.gguf
+*.pt
+*.pth
+*.onnx
+*.engine
+
+# Local ComfyUI runtime data
+ComfyUI/models/
+ComfyUI/input/
+ComfyUI/output/
+ComfyUI/temp/
+
+# Character source datasets: keep metadata/captions in Git, keep media local by default
+assets/characters/*/dataset/**
+!assets/characters/*/dataset/.gitkeep
+assets/characters/*/reference_images/**
+!assets/characters/*/reference_images/.gitkeep
+
+# Large generated media; track selected small previews only after review
+outputs/renders/**
+outputs/raw_videos/**
+outputs/previews/**
