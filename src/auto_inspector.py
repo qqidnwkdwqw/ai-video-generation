@@ -1,0 +1,303 @@
+from __future__ import annotations
+
+import argparse
+import asyncio
+import base64
+import json
+import logging
+import mimetypes
+import random
+import shutil
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, Literal
+
+from openai import APIConnectionError, APITimeoutError, InternalServerError, RateLimitError
+from pydantic import BaseModel, Field
+
+from src.settings import Settings
+
+logger = logging.getLogger("auto_inspector")
+RETRYABLE_ERRORS = (APIConnectionError, APITimeoutError, InternalServerError, RateLimitError)
+
+HardFailFlag = Literal[
+    "older_appearance",
+    "underage_appearance",
+    "villain_expression",
+    "v_shaped_face",
+    "heavy_freckles",
+    "plastic_skin",
+    "ornate_embroidery",
+    "sheer_fabric",
+    "wrong_robe_color",
+    "severe_anatomy_defect",
+]
+
+
+class InspectionScores(BaseModel):
+    """各审美维度评分，范围均为 0～10。"""
+
+    age_fit: float = Field(ge=0, le=10, description="18～19 岁少年观感匹配度")
+    facial_harmony: float = Field(ge=0, le=10, description="少年骨相、脸型和五官协调度")
+    expression: float = Field(ge=0, le=10, description="清冷疏离、自然可靠且无反派感")
+    distinctiveness: float = Field(ge=0, le=10, description="是否有自然且不过度的视觉记忆点")
+    outfit: float = Field(ge=0, le=10, description="极简素白真丝古装的符合程度")
+    photorealism: float = Field(ge=0, le=10, description="电影实拍感、皮肤和织物真实度")
+    anatomy: float = Field(ge=0, le=10, description="面部、颈肩和人体结构完整度")
+
+
+class InspectionResult(BaseModel):
+    """视觉模型输出的结构化质检结果。"""
+
+    age_appearance: Literal["18-19", "20-22", "23+", "under-18", "uncertain"]
+    age_confidence: float = Field(ge=0, le=1)
+    scores: InspectionScores
+    hard_fail_flags: list[HardFailFlag]
+    strengths: list[str]
+    issues: list[str]
+    summary: str
+
+
+@dataclass(frozen=True)
+class InspectionDecision:
+    overall_score: int
+    passed_auto_filter: bool
+    manual_review_required: bool
+    rejection_reasons: list[str]
+
+
+WEIGHTS = {
+    "age_fit": 0.20,
+    "facial_harmony": 0.15,
+    "expression": 0.20,
+    "distinctiveness": 0.10,
+    "outfit": 0.15,
+    "photorealism": 0.10,
+    "anatomy": 0.10,
+}
+
+INSPECTION_INSTRUCTIONS = """
+你是东方写实仙侠电影的选角质检副导演。请只评价输入图片中可见的视觉表现，不推断人物真实身份或真实年龄。
+目标角色：18～19 岁的青年少年剑修（二师兄），不是儿童，也不是 25 岁以上的成熟男性。
+
+必须检查：
+1. 年龄观感：优先判断是否接近 18～19 岁；若无法可靠判断，age_appearance 填 uncertain，降低 age_confidence，不要假装精确。
+2. 眉眼神态：平直舒展的少年俊眉、清亮自然内双眼眸、平直放松唇线；不得眉尾上挑、眼神阴鸷或微眯、嘴角邪魅上扬。
+3. 脸型骨相：自然端正、下颌线清晰流畅、下巴自然收束；拒绝网红锥子脸和方正厚重显老。
+4. 服装：极简洁白高支真丝/绫罗交领长袍，层叠立挺、哑光且有真实织物质感；拒绝繁复云纹刺绣、透明网纱和明显偏色。
+5. 皮肤与画面：保留真实皮肤纹理和微毛孔，不要塑料磨皮，不要密集雀斑；整体为写实电影剧照质感。
+6. 结构：检查面部、耳朵、发冠、脖颈、肩线和衣物是否存在明显生成错误。
+
+hard_fail_flags 只标记图片中明确、严重违反标准的问题。年龄判断尤其谨慎：
+- 只有视觉上明显成熟且置信度较高时才标 older_appearance。
+- 明显呈现未成年儿童观感时标 underage_appearance。
+- 不确定时不要因年龄单项直接判死刑，交由人工复核。
+- 反派表情、明显锥子脸、密集雀斑、塑料皮肤、繁复刺绣、透明薄纱、错误袍服颜色或严重结构错误，按实际情况标记。
+
+请给出客观、克制的评分。不要因为画面华丽就忽略人物不符合设定。评分只代表对当前项目审美标准的匹配度，不是对真实人物的判断。
+"""
+
+
+def calculate_overall_score(scores: InspectionScores) -> int:
+    """按固定权重计算总分，避免视觉模型自行编造总分。"""
+    weighted_score = sum(getattr(scores, name) * weight for name, weight in WEIGHTS.items())
+    return round(weighted_score * 10)
+
+
+def make_decision(
+    result: InspectionResult,
+    threshold: int = 78,
+    age_confidence_threshold: float = 0.75,
+) -> InspectionDecision:
+    """应用本地硬规则；年龄不确定时保留人工复核机会。"""
+    flags = set(result.hard_fail_flags)
+    reasons = sorted(flags - {"older_appearance", "underage_appearance"})
+
+    if (
+        ("older_appearance" in flags or result.age_appearance == "23+")
+        and result.age_confidence >= age_confidence_threshold
+    ):
+        reasons.append("older_appearance")
+    if (
+        ("underage_appearance" in flags or result.age_appearance == "under-18")
+        and result.age_confidence >= age_confidence_threshold
+    ):
+        reasons.append("underage_appearance")
+
+    score = calculate_overall_score(result.scores)
+    passed = not reasons and score >= threshold
+    return InspectionDecision(
+        overall_score=score,
+        passed_auto_filter=passed,
+        manual_review_required=True,
+        rejection_reasons=reasons if reasons else ([] if passed else ["overall_score_below_threshold"]),
+    )
+
+
+def _image_data_url(image_path: Path) -> str:
+    mime_type = mimetypes.guess_type(image_path.name)[0] or "image/png"
+    encoded = base64.b64encode(image_path.read_bytes()).decode("ascii")
+    return f"data:{mime_type};base64,{encoded}"
+
+
+async def _inspect_one(
+    client: Any,
+    semaphore: asyncio.Semaphore,
+    image_path: Path,
+    settings: Settings,
+) -> InspectionResult:
+    image_url = _image_data_url(image_path)
+    for attempt in range(settings.max_retries + 1):
+        try:
+            async with semaphore:
+                response = await client.chat.completions.parse(
+                    model=settings.vision_model,
+                    messages=[
+                        {"role": "system", "content": INSPECTION_INSTRUCTIONS},
+                        {
+                            "role": "user",
+                            "content": [
+                                {"type": "text", "text": "请按项目标准检查这张候选定妆照，并返回结构化评分。"},
+                                {"type": "image_url", "image_url": {"url": image_url, "detail": "high"}},
+                            ],
+                        },
+                    ],
+                    response_format=InspectionResult,
+                    temperature=0.1,
+                )
+
+            message = response.choices[0].message
+            if message.refusal:
+                raise RuntimeError(f"视觉模型拒绝处理图片：{message.refusal}")
+            if message.parsed is None:
+                raise RuntimeError("视觉模型没有返回符合结构的质检结果。")
+            return message.parsed
+        except RETRYABLE_ERRORS:
+            if attempt >= settings.max_retries:
+                raise
+            delay = min(30.0, (2**attempt) + random.random())
+            logger.warning("质检请求暂时失败，%.1f 秒后重试：%s", delay, image_path.name)
+            await asyncio.sleep(delay)
+
+    raise RuntimeError("视觉质检重试次数耗尽。")
+
+
+def _unique_destination(directory: Path, file_name: str) -> Path:
+    destination = directory / file_name
+    counter = 1
+    while destination.exists():
+        destination = directory / f"{Path(file_name).stem}_{counter}{Path(file_name).suffix}"
+        counter += 1
+    return destination
+
+
+async def inspect_casting(
+    run_dir: str | Path,
+    threshold: int | None = None,
+    concurrency: int | None = None,
+) -> dict[str, int]:
+    """检查候选图片，并移动至自动通过/淘汰目录。"""
+    settings = Settings.from_env()
+    run_path = Path(run_dir)
+    candidates_dir = run_path / "candidates"
+    if not candidates_dir.is_dir():
+        raise FileNotFoundError(f"候选目录不存在：{candidates_dir}")
+
+    image_paths = sorted(
+        path for path in candidates_dir.iterdir()
+        if path.is_file() and path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}
+    )
+    if not image_paths:
+        raise FileNotFoundError(f"候选目录中没有图片：{candidates_dir}")
+
+    approved_dir = run_path / "approved"
+    rejected_dir = run_path / "rejected"
+    reports_dir = run_path / "reports"
+    for directory in (approved_dir, rejected_dir, reports_dir):
+        directory.mkdir(parents=True, exist_ok=True)
+
+    client = settings.create_vision_client()
+    semaphore = asyncio.Semaphore(concurrency or settings.vision_concurrency)
+    try:
+        results = await asyncio.gather(
+            *[
+                _inspect_one(client, semaphore, image_path, settings)
+                for image_path in image_paths
+            ],
+            return_exceptions=True,
+        )
+    finally:
+        await client.close()
+
+    score_threshold = settings.auto_approve_threshold if threshold is None else threshold
+    summary = {"approved": 0, "rejected": 0, "errors": 0}
+    report_records: list[dict[str, Any]] = []
+
+    for image_path, result in zip(image_paths, results):
+        if isinstance(result, BaseException):
+            summary["errors"] += 1
+            report_records.append({
+                "file_name": image_path.name,
+                "status": "inspection_error",
+                "error": f"{type(result).__name__}: {result}",
+                "file_path": str(image_path),
+            })
+            continue
+
+        decision = make_decision(result, score_threshold)
+        destination_dir = approved_dir if decision.passed_auto_filter else rejected_dir
+        label = "pass" if decision.passed_auto_filter else "reject"
+        destination_name = f"{decision.overall_score:03d}_{label}_{image_path.name}"
+        destination = _unique_destination(destination_dir, destination_name)
+        shutil.move(str(image_path), str(destination))
+
+        status = "approved" if decision.passed_auto_filter else "rejected"
+        summary[status] += 1
+        record = {
+            "file_name": image_path.name,
+            "status": status,
+            "destination": str(destination),
+            "overall_score": decision.overall_score,
+            "passed_auto_filter": decision.passed_auto_filter,
+            "manual_review_required": decision.manual_review_required,
+            "rejection_reasons": decision.rejection_reasons,
+            "age_appearance": result.age_appearance,
+            "age_confidence": result.age_confidence,
+            "scores": result.scores.model_dump(),
+            "hard_fail_flags": result.hard_fail_flags,
+            "strengths": result.strengths,
+            "issues": result.issues,
+            "summary": result.summary,
+        }
+        report_records.append(record)
+        report_file = reports_dir / f"{image_path.stem}.json"
+        report_file.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    report_path = reports_dir / "inspection_results.jsonl"
+    with report_path.open("w", encoding="utf-8") as file:
+        for record in report_records:
+            file.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+    print(
+        f"质检完成：自动通过 {summary['approved']} 张，淘汰 {summary['rejected']} 张，"
+        f"接口/解析失败 {summary['errors']} 张。"
+    )
+    print("注意：approved 仅代表通过自动初筛，仍需人工最终定角。")
+    print(f"结果目录：{run_path}")
+    print(f"质检报告：{report_path}")
+    return summary
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="使用视觉模型批量质检角色海选图片。")
+    parser.add_argument("--run-dir", required=True, help="casting_pipeline 输出的本轮目录。")
+    parser.add_argument("--threshold", type=int, default=None, help="自动通过分数线，默认读取 .env。")
+    parser.add_argument("--concurrency", type=int, default=None, help="覆盖视觉 API 并发数。")
+    args = parser.parse_args()
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    asyncio.run(inspect_casting(args.run_dir, args.threshold, args.concurrency))
+
+
+if __name__ == "__main__":
+    main()
