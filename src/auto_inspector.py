@@ -8,7 +8,8 @@ import logging
 import mimetypes
 import random
 import shutil
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -241,6 +242,8 @@ async def inspect_casting(
                 "status": "inspection_error",
                 "error": f"{type(result).__name__}: {result}",
                 "file_path": str(image_path),
+                "vision_model": settings.vision_model,
+                "inspected_at": datetime.now().astimezone().isoformat(timespec="seconds"),
             })
             continue
 
@@ -268,6 +271,9 @@ async def inspect_casting(
             "strengths": result.strengths,
             "issues": result.issues,
             "summary": result.summary,
+            "vision_model": settings.vision_model,
+            "score_threshold": score_threshold,
+            "inspected_at": datetime.now().astimezone().isoformat(timespec="seconds"),
         }
         report_records.append(record)
         report_file = reports_dir / f"{image_path.stem}.json"

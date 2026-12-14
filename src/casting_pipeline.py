@@ -82,6 +82,9 @@ async def _generate_one(
             "status": "success",
             "file_path": str(file_path),
             "request_id": request_id,
+            "model": settings.image_model,
+            "size": settings.image_size,
+            "quality": settings.image_quality,
             "error": None,
         }
     except Exception as exc:
@@ -91,6 +94,9 @@ async def _generate_one(
             "status": "error",
             "file_path": None,
             "request_id": None,
+            "model": settings.image_model,
+            "size": settings.image_size,
+            "quality": settings.image_quality,
             "error": f"{type(exc).__name__}: {exc}",
         }
 
@@ -121,8 +127,25 @@ async def generate_casting(
     run_dir = settings.assets_root / "characters" / config["character_id"] / "casting" / run_id
     candidates_dir = run_dir / "candidates"
     candidates_dir.mkdir(parents=True, exist_ok=True)
+    actual_concurrency = concurrency or settings.image_concurrency
 
-    semaphore = asyncio.Semaphore(concurrency or settings.image_concurrency)
+    run_config = {
+        "run_id": run_id,
+        "character_id": config["character_id"],
+        "display_name": config["display_name"],
+        "image_model": settings.image_model,
+        "image_size": settings.image_size,
+        "image_quality": settings.image_quality,
+        "requested_count": count,
+        "image_concurrency": actual_concurrency,
+        "started_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+    }
+    (run_dir / "run_config.json").write_text(
+        json.dumps(run_config, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    semaphore = asyncio.Semaphore(actual_concurrency)
     try:
         results = await asyncio.gather(
             *[
