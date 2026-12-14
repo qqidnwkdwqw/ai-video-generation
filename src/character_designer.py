@@ -36,12 +36,30 @@ def unique_character_id(display_name: str, characters_dir: str | Path) -> str:
     """根据角色名称生成未占用的 ID；重名时自动追加序号。"""
     base_id = character_id_from_name(display_name)
     directory = Path(characters_dir)
-    candidate = base_id
+    normalized_name = display_name.strip().casefold()
+    same_name_exists = False
+
+    # 同时检查旧角色配置，兼容此前手动命名的 ID。
+    if directory.is_dir():
+        for path in directory.glob("*.json"):
+            try:
+                existing = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            existing_name = existing.get("display_name", "")
+            if isinstance(existing_name, str) and existing_name.strip().casefold() == normalized_name:
+                same_name_exists = True
+                break
+
     suffix = 2
-    while (directory / f"{candidate}.json").exists():
-        suffix_text = f"_{suffix}"
-        candidate = base_id[: 64 - len(suffix_text)].rstrip("_-") + suffix_text
-        suffix += 1
+    candidate = base_id
+    if same_name_exists or (directory / f"{candidate}.json").exists():
+        while True:
+            suffix_text = f"_{suffix}"
+            candidate = base_id[: 64 - len(suffix_text)].rstrip("_-") + suffix_text
+            if not (directory / f"{candidate}.json").exists():
+                break
+            suffix += 1
     return candidate
 
 CHARACTER_DESIGN_SYSTEM_PROMPT = """

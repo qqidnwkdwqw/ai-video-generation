@@ -39,7 +39,10 @@ def test_character_id_is_generated_from_role_name(tmp_path: Path):
     assert character_id_from_name("大师姐") == "dashijie"
     assert character_id_from_name("师尊") == "shizun"
 
-    (tmp_path / "ershixiong.json").write_text("{}", encoding="utf-8")
+    # 兼容旧版手动 ID：即使文件名不同，也不能重复创建同名角色。
+    (tmp_path / "er_shixiong.json").write_text(
+        json.dumps({"display_name": "二师兄"}), encoding="utf-8"
+    )
     assert unique_character_id("二师兄", tmp_path) == "ershixiong_2"
 
 
