@@ -13,13 +13,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from openai import APIConnectionError, APITimeoutError, InternalServerError, RateLimitError
 from pydantic import BaseModel, Field
 
-from src.settings import Settings
-
 logger = logging.getLogger("auto_inspector")
-RETRYABLE_ERRORS = (APIConnectionError, APITimeoutError, InternalServerError, RateLimitError)
 
 HardFailFlag = Literal[
     "older_appearance",
@@ -139,9 +135,8 @@ def make_decision(
     ):
         reasons.append("older_appearance")
     if (
-        ("underage_appearance" in flags or result.age_appearance == "under-18")
-        and result.age_confidence >= age_confidence_threshold
-    ):
+        "underage_appearance" in flags or result.age_appearance == "under-18"
+    ) and result.age_confidence >= age_confidence_threshold:
         reasons.append("underage_appearance")
 
     score = calculate_overall_score(result.scores)
@@ -164,9 +159,18 @@ async def _inspect_one(
     client: Any,
     semaphore: asyncio.Semaphore,
     image_path: Path,
-    settings: Settings,
+    settings: Any,
 ) -> InspectionResult:
+    from openai import APIConnectionError, APITimeoutError, InternalServerError, RateLimitError
+
+    retryable_errors = (
+        APIConnectionError,
+        APITimeoutError,
+        InternalServerError,
+        RateLimitError,
+    )
     image_url = _image_data_url(image_path)
+
     for attempt in range(settings.max_retries + 1):
         try:
             async with semaphore:
@@ -192,7 +196,7 @@ async def _inspect_one(
             if message.parsed is None:
                 raise RuntimeError("视觉模型没有返回符合结构的质检结果。")
             return message.parsed
-        except RETRYABLE_ERRORS:
+        except retryable_errors:
             if attempt >= settings.max_retries:
                 raise
             delay = min(30.0, (2**attempt) + random.random())
@@ -217,6 +221,8 @@ async def inspect_casting(
     concurrency: int | None = None,
 ) -> dict[str, int]:
     """检查候选图片，并移动至自动通过/淘汰目录。"""
+    from src.settings import Settings
+
     settings = Settings.from_env()
     run_path = Path(run_dir)
     candidates_dir = run_path / "candidates"

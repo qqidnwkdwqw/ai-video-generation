@@ -1,4 +1,4 @@
-import json
+import re
 from pathlib import Path
 
 import pytest
@@ -7,6 +7,7 @@ from src.prompt_builder import (
     IMAGE_QUALITY_PREFIX,
     build_candidate_prompts,
     load_character_config,
+    normalize_prompt_text,
 )
 
 CONFIG_PATH = Path("config/characters/er_shixiong.json")
@@ -19,6 +20,15 @@ def test_character_config_loads_fixed_core_and_separate_variations():
     assert "18～19 岁" in config["character_core"]
     assert "variation_axes" in config
     assert "facial_memory_detail" in config["variation_axes"]
+
+
+def test_prompt_normalization_removes_accidental_spacing():
+    text = "真实摄影  ，  85mm  f/1.8\n  皮肤纹理\t\t清晰"
+    normalized = normalize_prompt_text(text)
+
+    assert normalized == "真实摄影， 85mm f/1.8\n皮肤纹理 清晰"
+    assert "  " not in normalized
+    assert "\t" not in normalized
 
 
 def test_all_25_prompts_share_quality_prefix_and_fixed_character_core():
@@ -40,6 +50,9 @@ def test_all_25_prompts_share_quality_prefix_and_fixed_character_core():
         assert "高岭之花" in prompt
         assert "素白真丝交领长袍" in prompt
         assert "九宫格" in prompt
+        assert "  " not in prompt
+        assert "\t" not in prompt
+        assert re.search(r" +[，。；：！？、]", prompt) is None
 
 
 def test_first_three_candidates_change_requested_facial_memory_points():

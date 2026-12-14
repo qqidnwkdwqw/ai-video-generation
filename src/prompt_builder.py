@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from itertools import product
 from math import prod
 from pathlib import Path
@@ -10,12 +11,21 @@ from typing import Any
 # 所有角色共用的真实摄影画质前缀，不随角色变量改变。
 IMAGE_QUALITY_PREFIX = (
     "真实人类电影实拍质感，单反相机原片直出，必须像真实摄影照片。"
-    "严禁二次元、动漫、漫画、2.5D 厚涂、3D 渲染、CG、游戏建模、磨皮美颜和塑料皮肤。"
+    "严禁二次元、动漫、漫画、2.5D厚涂、3D渲染、CG、游戏建模、磨皮美颜和塑料皮肤。"
     "保留真实毛孔、自然肤色过渡、细微皮肤纹理与面部细绒毛，不做过度修饰。"
     "正面平视胸像，人物正对镜头，双眼直视镜头，头部端正；头发不得遮挡眉毛和眼睛。"
     "使用柔和、均匀的窗边自然漫反射光，背景简洁、浅灰色并充分虚化。"
-    "竖屏 9:16 构图，85mm 人像镜头，f/1.8 浅景深，富士色彩，轻微自然底片颗粒，8K 细节。"
+    "竖屏9:16构图，85mm人像镜头，f/1.8浅景深，富士色彩，轻微自然底片颗粒，8K细节。"
 )
+
+
+def normalize_prompt_text(text: str) -> str:
+    """清理多余空格和换行，不改变英文单词之间的必要空格。"""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = re.sub(r"[ \t\u3000]+", " ", text)
+    text = re.sub(r" *\n *", "\n", text)
+    text = re.sub(r" +([，。；：！？、])", r"\1", text)
+    return text.strip()
 
 
 def load_character_config(path: str | Path) -> dict[str, Any]:
@@ -47,15 +57,22 @@ def load_character_config(path: str | Path) -> dict[str, Any]:
     if not isinstance(config["negative_constraints"], str):
         raise ValueError("negative_constraints 必须是字符串。")
 
+    config["character_core"] = normalize_prompt_text(config["character_core"])
+    config["negative_constraints"] = normalize_prompt_text(config["negative_constraints"])
+
     axes = config["variation_axes"]
     if not isinstance(axes, dict) or not axes:
         raise ValueError("variation_axes 必须是非空对象。")
+
+    cleaned_axes: dict[str, list[str]] = {}
     for axis_name, values in axes.items():
         if not isinstance(values, list) or not values:
             raise ValueError(f"变化维度 {axis_name} 必须配置非空数组。")
         if not all(isinstance(value, str) and value.strip() for value in values):
             raise ValueError(f"变化维度 {axis_name} 中的每个选项都必须是非空字符串。")
+        cleaned_axes[axis_name] = [normalize_prompt_text(value) for value in values]
 
+    config["variation_axes"] = cleaned_axes
     return config
 
 
@@ -91,7 +108,7 @@ def build_candidate_prompt(config: dict[str, Any], index: int) -> tuple[str, dic
         "生成一张独立完整的单人正面胸像定妆照。人物面部和双肩完整清晰，"
         "画面中只能有一个人物；不得生成拼图、九宫格、分镜板、文字、边框或水印。"
     )
-    return prompt, profile
+    return normalize_prompt_text(prompt), profile
 
 
 def build_candidate_prompts(config: dict[str, Any], count: int) -> list[dict[str, Any]]:
