@@ -25,11 +25,10 @@
 
 默认素材目录：`D:\AI_Assets\characters\`。当前视觉质检仍使用配置的视觉 API 完成正面候选初筛。
 
-## 代码审查与自动化测试
+## 自动化测试
 
-- PR 代码审查由 Gemini、ChatGPT 等网页版模型人工发起，不再通过 GitHub Actions 调用模型 API。
-- 完整审查规范和可直接复用的交接提示词见 **[CODE_REVIEW_GUIDE.md](CODE_REVIEW_GUIDE.md)**。
-- GitHub Actions 保留 `tests.yml`，在 push 和 Pull Request 时自动运行 pytest。
+- GitHub Actions 在代码推送到 `main` 后自动运行 pytest。
+- 日常代码维护直接更新 `main`，不使用 PR 代码审查流程。
 
 ## 图片筛选与数据清洗
 
