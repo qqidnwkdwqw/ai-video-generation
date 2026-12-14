@@ -62,6 +62,14 @@ def test_20_to_22_appearance_is_not_an_age_only_hard_fail():
     assert decision.passed_auto_filter is True
 
 
+def test_over_22_appearance_is_rejected_even_when_confidence_field_is_low():
+    # 模型输出 23+ 就代表其已选择“明确超过 22 岁”，决策层直接一票否决。
+    result = make_result(age_appearance="23+", age_confidence=0.4)
+    decision = make_decision(result, threshold=50)
+    assert decision.passed_auto_filter is False
+    assert "older_appearance" in decision.rejection_reasons
+
+
 def test_uncertain_age_is_not_automatically_rejected():
     result = make_result(age_appearance="uncertain", age_confidence=0.35)
     decision = make_decision(result, threshold=78)
