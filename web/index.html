@@ -112,7 +112,7 @@
 <body>
 <header>
   <h1>AI Character Studio</h1>
-  <p>东方写实仙侠人物资产生产 · 人物设定、双语提示词、正面海选与 AI 初筛</p>
+  <p>东方写实仙侠人物资产生产 · 人物设定、双语提示词与正面定妆候选生成</p>
 </header>
 <main>
   <div class="layout">
@@ -151,14 +151,13 @@
       </div>
 
       <div class="panel">
-        <h2>02 · 生成与筛选</h2>
-        <p class="sub">先小批量验证效果。AI 质检只做初筛，最终 master 仍由你选择。</p>
+        <h2>02 · 生成候选图</h2>
+        <p class="sub">先小批量验证效果。图片生成后，将候选图片交给 ChatGPT 按项目规范检查；本项目不调用视觉质检 API。</p>
         <div class="row">
           <button id="previewBtn" class="secondary" disabled>预览25组双语提示词</button>
           <button id="testBtn" disabled>生成3张测试图</button>
         </div>
         <div class="actions">
-          <button id="inspectBtn" class="secondary" disabled>AI质检最近一轮</button>
           <button id="prodBtn" class="ghost" disabled>正式生成25张</button>
         </div>
         <div id="operationStatus" class="status"></div>
@@ -175,7 +174,7 @@
     <section>
       <div class="panel">
         <h2>03 · 最近一轮候选图片</h2>
-        <p class="sub">显示原始候选图和 AI 质检归档结果。图片保存在本地素材目录。</p>
+        <p class="sub">显示最近一轮生成的候选图片。图片保存在本地素材目录。</p>
         <div id="runSummary" class="hint">尚未加载生成记录。</div>
         <div id="gallery" class="gallery" style="margin-top:14px"></div>
         <div id="galleryEmpty" class="hint" style="margin-top:12px">生成候选图后会显示在这里。</div>
@@ -186,9 +185,9 @@
           <li>描述人物，点击生成方案。</li>
           <li>检查角色名称、补全说明和中英文提示词，确认后保存。</li>
           <li>先生成3张测试图，确认方向后再正式批量生成。</li>
-          <li>运行 AI 质检，查看通过和淘汰结果。</li>
+          <li>将候选图片文件夹或压缩包提供给 ChatGPT，按 SPEC.md 检查并给出保留、淘汰和隔离建议。</li>
         </ol>
-        <p class="hint">当前版本支持正面定妆海选。master 选择、多角度参考图生成和完整数据集打包仍在后续开发。</p>
+        <p class="hint">图片审查由 ChatGPT 等网页版视觉模型按 SPEC.md 完成，不需要配置视觉 API。master 管理、多角度参考图生成和完整数据集打包仍在后续开发。</p>
         <p class="hint">本地 API 文档：<a href="/docs" target="_blank" rel="noreferrer">/docs</a></p>
       </div>
     </section>
@@ -222,7 +221,7 @@
   }
 
   function updateActionButtons(enabled) {
-    ["previewBtn", "testBtn", "inspectBtn", "prodBtn"].forEach(id => {
+    ["previewBtn", "testBtn", "prodBtn"].forEach(id => {
       $(id).disabled = !enabled;
     });
   }
@@ -369,29 +368,6 @@
     }
   }
 
-  async function inspectLatest() {
-    const id = activeCharacterId;
-    if (!id) return;
-    setBusy(["inspectBtn"], true);
-    setStatus("operationStatus", "AI 正在逐张检查最近一轮图片……");
-    try {
-      const result = await requestJson("/api/characters/" + encodeURIComponent(id) + "/inspect-latest", {
-        method: "POST",
-        body: "{}"
-      });
-      setStatus(
-        "operationStatus",
-        "质检完成：通过 " + result.approved + " 张，淘汰 " + result.rejected + " 张，失败 " + result.errors + " 张。",
-        "success"
-      );
-      await loadLatestRun();
-    } catch (error) {
-      setStatus("operationStatus", error.message, "error");
-    } finally {
-      setBusy(["inspectBtn"], false);
-    }
-  }
-
   async function loadLatestRun() {
     const id = activeCharacterId;
     if (!id) return;
@@ -436,7 +412,6 @@
   $("previewBtn").addEventListener("click", previewPrompts);
   $("testBtn").addEventListener("click", () => cast(3));
   $("prodBtn").addEventListener("click", () => cast(25));
-  $("inspectBtn").addEventListener("click", inspectLatest);
   $("characterSelect").addEventListener("change", async event => {
     activeCharacterId = event.target.value || null;
     updateActionButtons(Boolean(activeCharacterId));

@@ -1,4 +1,3 @@
-# 在项目当前 Python 环境中安装依赖，并创建本地 .env 配置。
 $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
 
@@ -24,12 +23,12 @@ if ($LASTEXITCODE -ne 0) {
 
 if (-not (Test-Path ".env")) {
     Copy-Item ".env.example" ".env"
-    Write-Host "已创建 .env，请填写图像 API Key 和视觉 API Key。" -ForegroundColor Yellow
+    Write-Host "已创建 .env。只有人物方案生成和图片生成需要配置文本/图像 API Key；图片审查不需要视觉 API。" -ForegroundColor Yellow
 } else {
     Write-Host ".env 已存在，未覆盖现有配置。"
 }
 
 Write-Host ""
-Write-Host "准备完成。" -ForegroundColor Green
-Write-Host "下一步：编辑 .env，然后运行："
-Write-Host "  python -m src.app preview --count 25"
+Write-Host "准备完成。可以先运行 .\start.ps1 打开网站。"
+Write-Host "如需生成人物方案或图片，再填写 .env 中的 TEXT_API_KEY / IMAGE_API_KEY。"
+Write-Host "图片检查由 ChatGPT 等网页版模型按 SPEC.md 完成，不需要 VISION_API_KEY。"

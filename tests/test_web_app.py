@@ -73,3 +73,13 @@ def test_preview_rejects_unsafe_character_id(client):
         json={"count": 1},
     )
     assert response.status_code in {404, 405}
+
+
+
+def test_visual_inspection_api_and_button_are_removed(client):
+    response = client.post("/api/characters/er_shixiong/inspect-latest", json={})
+    assert response.status_code == 404
+
+    page = client.get("/")
+    assert "inspectBtn" not in page.text
+    assert "AI质检最近一轮" not in page.text

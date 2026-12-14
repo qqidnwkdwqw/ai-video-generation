@@ -18,7 +18,7 @@ IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 
 app = FastAPI(
     title="AI Character Studio",
-    description="东方写实仙侠人物资产生产工具：人物设定、双语提示词、正面海选与 AI 质检。",
+    description="东方写实仙侠人物资产生产工具：人物设定、双语提示词与正面候选图生成。图片审查由外部网页版 AI 按 SPEC.md 执行，不调用视觉质检 API。",
     version="0.2.0",
 )
 
@@ -171,26 +171,6 @@ async def cast_character(character_id: str, request: CastingRequest) -> dict[str
         "requested_count": request.count,
         "run_dir": str(run_dir),
     }
-
-
-@app.post("/api/characters/{character_id}/inspect-latest")
-async def inspect_latest(character_id: str) -> dict[str, int]:
-    _character_config_path(character_id)
-    from src.app import resolve_latest_run_dir
-    from src.auto_inspector import inspect_casting
-    from src.settings import Settings
-
-    try:
-        settings = Settings.from_env()
-        run_dir = resolve_latest_run_dir(settings.assets_root, character_id)
-        return await inspect_casting(run_dir=run_dir)
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=f"图片质检失败：{type(exc).__name__}: {exc}",
-        ) from exc
 
 
 @app.get("/api/characters/{character_id}/latest-run")
