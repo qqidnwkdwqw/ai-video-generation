@@ -4,12 +4,19 @@ Set-Location -Path $PSScriptRoot
 Write-Host ""
 Write-Host "=== AI Character Studio ===" -ForegroundColor Cyan
 
-if (-not (Test-Path ".env")) {
-    Copy-Item ".env.example" ".env"
-    Write-Host "已创建 .env。网页可以直接启动；人物方案生成和图片生成时才需要配置文本/图像 API Key。" -ForegroundColor Yellow
+# Create the local environment file when needed.
+$envPath = Join-Path $PSScriptRoot ".env"
+$envExamplePath = Join-Path $PSScriptRoot ".env.example"
+
+if (-not (Test-Path -LiteralPath $envPath)) {
+    if (-not (Test-Path -LiteralPath $envExamplePath)) {
+        throw ".env.example was not found."
+    }
+    Copy-Item -LiteralPath $envExamplePath -Destination $envPath
+    Write-Host ".env created. Text and image generation API keys can be added when needed."
 }
 
-# 清理旧版本遗留的视觉质检 API 配置，不改动文本/图像生成配置。
+# Remove obsolete visual-inspection API settings from older .env files.
 $obsoleteKeys = @(
     "VISION_API_KEY",
     "VISION_BASE_URL",
@@ -17,39 +24,44 @@ $obsoleteKeys = @(
     "VISION_CONCURRENCY",
     "AUTO_APPROVE_THRESHOLD"
 )
-$envPath = Join-Path $PSScriptRoot ".env"
+
 $envLines = [System.IO.File]::ReadAllLines($envPath)
 $filteredLines = @(
     $envLines | Where-Object {
         $line = $_.Trim()
-        $obsolete = $false
+        $isObsolete = $false
+
         foreach ($key in $obsoleteKeys) {
             if ($line -match ("^{0}\s*=" -f [regex]::Escape($key))) {
-                $obsolete = $true
+                $isObsolete = $true
                 break
             }
         }
-        -not $obsolete
+
+        -not $isObsolete
     }
 )
+
 if ($filteredLines.Count -ne $envLines.Count) {
-    $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllLines($envPath, [string[]]$filteredLines, $utf8NoBom)
-    Write-Host "已移除旧版视觉质检 API 配置；图片审查不再调用 API。" -ForegroundColor Green
+    Write-Host "Removed obsolete visual-inspection API settings." -ForegroundColor Green
 }
 
-& python -c "import fastapi, uvicorn"
+# Check required web packages without invoking inline Python code.
+& python -m pip show fastapi uvicorn *> $null
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "检测到 Web 依赖缺失，正在运行环境安装..." -ForegroundColor Yellow
-    & .\setup.ps1
-    if ($LASTEXITCODE -ne 0) {
-        throw "环境准备失败。"
-    }
+    Write-Host "Web dependencies are missing. Running setup.ps1..." -ForegroundColor Yellow
+    & (Join-Path $PSScriptRoot "setup.ps1")
 }
 
-Write-Host "本地服务地址：http://127.0.0.1:8000" -ForegroundColor Green
-Write-Host "API 文档：http://127.0.0.1:8000/docs"
-Write-Host "图片审查由 ChatGPT 等网页版模型完成，不需要视觉 API。"
-Write-Host "按 Ctrl+C 停止服务。"
+# Start the local web application.
+Write-Host ""
+Write-Host "Local application: http://127.0.0.1:8000" -ForegroundColor Green
+Write-Host "API documentation: http://127.0.0.1:8000/docs"
+Write-Host "Image inspection is performed in the ChatGPT/Gemini web interface."
+Write-Host "No visual-inspection API key is required."
+Write-Host "Press Ctrl+C to stop the server."
+Write-Host ""
 
 & python -m src.launcher
