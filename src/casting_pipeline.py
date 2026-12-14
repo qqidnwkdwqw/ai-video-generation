@@ -95,8 +95,13 @@ async def _generate_one(
     file_path = candidates_dir / f"candidate_{index:03d}.png"
 
     try:
+        selected_prompt = (
+            candidate["prompt_en"]
+            if settings.image_prompt_language == "en"
+            else candidate["prompt"]
+        )
         image_bytes, request_id = await _request_image(
-            client, semaphore, candidate["prompt"], settings
+            client, semaphore, selected_prompt, settings
         )
         await asyncio.to_thread(file_path.write_bytes, image_bytes)
 
@@ -124,6 +129,7 @@ async def _generate_one(
             "model": settings.image_model,
             "size": settings.image_size,
             "quality": settings.image_quality,
+            "used_prompt_language": settings.image_prompt_language,
             "error": None,
         }
     except Exception as exc:
@@ -138,6 +144,7 @@ async def _generate_one(
             "model": settings.image_model,
             "size": settings.image_size,
             "quality": settings.image_quality,
+            "used_prompt_language": settings.image_prompt_language,
             "error": f"{type(exc).__name__}: {exc}",
         }
 
@@ -188,6 +195,7 @@ async def generate_casting(
         "image_model": settings.image_model,
         "image_size": settings.image_size,
         "image_quality": settings.image_quality,
+        "image_prompt_language": settings.image_prompt_language,
         "export_aspect_ratio": "9:16",
         "requested_count": count,
         "image_concurrency": actual_concurrency,

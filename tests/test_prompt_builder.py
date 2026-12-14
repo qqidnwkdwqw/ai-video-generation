@@ -5,6 +5,7 @@ import pytest
 
 from src.prompt_builder import (
     IMAGE_QUALITY_PREFIX,
+    IMAGE_QUALITY_PREFIX_EN,
     build_candidate_prompts,
     load_character_config,
     normalize_prompt_text,
@@ -20,6 +21,8 @@ def test_character_config_loads_fixed_core_and_separate_variations():
     assert "18～19 岁" in config["character_core"]
     assert "variation_axes" in config
     assert "facial_memory_detail" in config["variation_axes"]
+    assert "character_core_en" in config
+    assert "variation_axes_en" in config
 
 
 def test_prompt_normalization_removes_accidental_spacing():
@@ -50,6 +53,11 @@ def test_all_25_prompts_share_quality_prefix_and_fixed_character_core():
         assert "高岭之花" in prompt
         assert "素白真丝交领长袍" in prompt
         assert "九宫格" in prompt
+        assert item["prompt_en"].startswith(IMAGE_QUALITY_PREFIX_EN)
+        assert "real human" in item["prompt_en"].lower()
+        assert "18–19" in item["prompt_en"]
+        assert "no collage" in item["prompt_en"].lower()
+        assert len(item["profile_en"]) == len(item["profile"])
         assert "  " not in prompt
         assert "\t" not in prompt
         assert re.search(r" +[，。；：！？、]", prompt) is None

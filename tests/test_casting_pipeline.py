@@ -28,6 +28,8 @@ async def test_dry_run_prints_25_prompts_without_api_credentials(capsys, monkeyp
     assert "嘴角右侧" in output
     assert "左眼下方" in output
     assert "眼距略宽" in output
+    assert '"prompt_en"' in output
+    assert "Photorealistic live-action" in output
 
 
 @pytest.mark.asyncio
