@@ -102,6 +102,21 @@
     .image-card div { padding: 7px 9px; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
     .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #edf1f5; color: #48586a; font-size: 11px; }
     .hint { font-size: 12px; color: var(--muted); }
+    .guide-panel { margin-bottom: 18px; }
+    .guide-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .guide-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #fbfcfd; }
+    .guide-card strong { display: block; margin-bottom: 4px; font-size: 13px; }
+    .guide-card p { margin: 0; color: var(--muted); font-size: 12px; }
+    .notice { border-left: 3px solid #b7791f; background: #fff9ed; padding: 10px 12px; border-radius: 8px; font-size: 12px; color: #72521c; margin: 12px 0; }
+    .info-list { padding-left: 19px; margin: 8px 0; color: #4d5968; font-size: 13px; }
+    .info-list li { margin: 5px 0; }
+    .path-box { padding: 10px 12px; background: #f5f7f9; border: 1px solid var(--line); border-radius: 9px; font: 12px/1.6 Consolas, monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .section-note { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+    .concept { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .concept strong { display: block; font-size: 13px; margin-bottom: 4px; }
+    .concept p { margin: 0; color: #596474; font-size: 12px; }
+    @media (max-width: 820px) { .guide-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 460px) { .guide-grid { grid-template-columns: 1fr; } }
     @media (max-width: 820px) {
       .layout { grid-template-columns: 1fr; }
       header { padding: 22px 20px; }
@@ -115,25 +130,39 @@
   <p>东方写实仙侠人物资产生产 · 人物设定、双语提示词与正面定妆候选生成</p>
 </header>
 <main>
+  <section class="panel guide-panel">
+    <h2>先看懂整个流程：从人物描述到可训练素材</h2>
+    <p class="sub">目前已开放角色档案与正面定妆候选生成；同一角色多外观版本管理和参考图多角度生成尚未开放。</p>
+    <div class="guide-grid">
+      <div class="guide-card"><strong>01 · 角色档案</strong><p>确定角色身份、固定外貌、服装和中英文设定。一个角色使用一个稳定 ID。</p></div>
+      <div class="guide-card"><strong>02 · 正面定妆海选</strong><p>同一角色生成多张正面候选，挑选最合适的脸，不是生成侧面或背面。</p></div>
+      <div class="guide-card"><strong>03 · 外观版本</strong><p>未来把同一角色选中的不同 master 分开管理，每个版本独立保存参考图。</p></div>
+      <div class="guide-card"><strong>04 · 多角度数据集</strong><p>未来以某一个 master 为参考，生成并归档该外观版本的侧面、背面和全身素材。</p></div>
+    </div>
+    <div class="notice"><strong>重要：</strong>现在的“生成25张”是25张正面定妆候选，不是25个拍摄角度。当前版本还不能把不同 master 分别送去生成多角度照片，请不要把不同脸的图片混合成一个训练集。</div>
+  </section>
   <div class="layout">
     <section>
       <div class="panel">
         <h2>01 · 描述人物</h2>
-        <p class="sub">直接用自然语言描述你想要的人物。不需要手写 JSON 或提示词。</p>
+        <p class="sub">先创建角色档案。你只需描述人物，系统会整理固定设定、变化细节以及中文和英文提示词。</p>
         <label for="characterSelect">已有角色</label>
         <select id="characterSelect"></select>
         <div class="row">
           <div>
             <label for="displayName">角色名称（可选）</label>
-            <input id="displayName" placeholder="留空由 AI 根据描述拟定">
+            <input id="displayName" placeholder="例如：二师兄">
+            <p class="section-note">用于网页显示、生成记录和人工识别，不负责区分同一角色的不同脸。</p>
           </div>
           <div>
             <label for="characterId">角色 ID（可选）</label>
-            <input id="characterId" placeholder="例如 xiao_shimei">
+            <input id="characterId" placeholder="例如 er_shixiong">
+            <p class="section-note">程序内部稳定编号，用于角色配置文件和本地素材目录。创建后尽量不要改；同一角色的不同外观版本未来使用独立 Look ID，而不是另建角色 ID。</p>
           </div>
         </div>
         <label for="description">人物描述</label>
         <textarea id="description" placeholder="例如：一位18岁左右的东方仙侠少年剑修，气质清冷疏离但沉稳可靠……"></textarea>
+        <p class="section-note">这里描述角色长期不变的核心特征。后续每张候选图会在固定设定上组合少量细节变化。</p>
         <div class="actions">
           <button id="designBtn">生成角色方案与双语提示词</button>
         </div>
@@ -143,6 +172,7 @@
           <div id="designMeta" class="meta"></div>
           <p id="designRole"></p>
           <div id="designNotes"></div>
+          <p class="section-note">保存后会在当前项目的 config/characters/ 下创建角色 JSON。它保存在本地项目中；除非你另外执行 Git 提交和推送，否则不会自动上传 GitHub。</p>
           <div class="actions">
             <button id="saveBtn" class="secondary">确认保存角色配置</button>
             <button id="cancelDesignBtn" class="ghost">放弃本次方案</button>
@@ -151,15 +181,17 @@
       </div>
 
       <div class="panel">
-        <h2>02 · 生成候选图</h2>
-        <p class="sub">先小批量验证效果。图片生成后，将候选图片交给 ChatGPT 按项目规范检查；本项目不调用视觉质检 API。</p>
+        <h2>02 · 生成正面定妆候选</h2>
+        <p class="sub">对当前选中的角色生成多张正面胸像候选，用于挑选最终人物脸型和形象。</p>
+        <div class="notice"><strong>数量说明：</strong>3张测试图 = 3张正面候选；25张正式生成 = 25张正面候选。25组提示词来自角色固定设定与细节变量组合，不代表正面、侧面、背面等25个角度。</div>
         <div class="row">
-          <button id="previewBtn" class="secondary" disabled>预览25组双语提示词</button>
-          <button id="testBtn" disabled>生成3张测试图</button>
+          <button id="previewBtn" class="secondary" disabled>预览25组提示词</button>
+          <button id="testBtn" disabled>生成3张测试正面照</button>
         </div>
         <div class="actions">
-          <button id="prodBtn" class="ghost" disabled>正式生成25张</button>
+          <button id="prodBtn" class="ghost" disabled>正式生成25张正面候选</button>
         </div>
+        <p class="section-note">每次生成都会建立新的时间戳批次目录，不覆盖之前的候选图片。网页只展示该角色最近一轮；旧批次仍保留在本地磁盘。</p>
         <div id="operationStatus" class="status"></div>
         <div id="promptPreview" class="hidden">
           <h3>中文提示词</h3>
@@ -173,21 +205,36 @@
 
     <section>
       <div class="panel">
-        <h2>03 · 最近一轮候选图片</h2>
-        <p class="sub">显示最近一轮生成的候选图片。图片保存在本地素材目录。</p>
+        <h2>03 · 最近一轮正面候选图片</h2>
+        <p class="sub">这里只显示当前角色最近一次生成批次。图片保存在本机 D:\\AI_Assets，不会自动上传 GitHub。</p>
         <div id="runSummary" class="hint">尚未加载生成记录。</div>
         <div id="gallery" class="gallery" style="margin-top:14px"></div>
         <div id="galleryEmpty" class="hint" style="margin-top:12px">生成候选图后会显示在这里。</div>
+        <div class="concept">
+          <strong>本轮文件保存结构</strong>
+          <div class="path-box">D:\\AI_Assets\\characters\\角色ID\\casting\\运行批次\\
+├─ candidates\\             原始生成图片
+├─ exports\\9x16\\        9:16 裁切副本（不覆盖原图）
+├─ manifest.jsonl            每张图的中英文提示词、模型、结果和文件路径
+└─ run_config.json           本轮模型、数量、时间和运行状态</div>
+          <p class="section-note">同一角色再次生成会新建另一个运行批次目录。casting\\latest_run.json 只更新为指向最新批次，不会删除旧批次。网页的“最近一轮”也只展示最新批次。</p>
+        </div>
       </div>
       <div class="panel">
-        <h2>使用说明</h2>
-        <ol class="hint">
-          <li>描述人物，点击生成方案。</li>
-          <li>检查角色名称、补全说明和中英文提示词，确认后保存。</li>
-          <li>先生成3张测试图，确认方向后再正式批量生成。</li>
-          <li>将候选图片文件夹或压缩包提供给 ChatGPT，按 SPEC.md 检查并给出保留、淘汰和隔离建议。</li>
+        <h2>04 · 操作说明与关键概念</h2>
+        <ol class="info-list">
+          <li><strong>创建角色：</strong>填写名称、ID 和人物描述，生成方案后检查补全说明及中英文提示词，再保存。</li>
+          <li><strong>先测再批量：</strong>预览提示词不产生生图费用；生成3张测试正面照，确认脸型和画风方向后，再生成25张候选。</li>
+          <li><strong>人工定角：</strong>把本轮 candidates 文件夹压缩后交给 ChatGPT，按仓库 SPEC.md 逐张审查。当前审查给出结论和建议，不会自动移动或删除你电脑里的图片。</li>
+          <li><strong>保留素材：</strong>选中的 master 目前需要在本地素材中自行标记/保留；网页尚未提供 master 确认和多外观版本管理功能。</li>
         </ol>
-        <p class="hint">图片审查由 ChatGPT 等网页版视觉模型按 SPEC.md 完成，不需要配置视觉 API。master 管理、多角度参考图生成和完整数据集打包仍在后续开发。</p>
+        <div class="concept"><strong>角色名称和角色 ID 有什么区别？</strong><p>角色名称是给人看的，例如“二师兄”；角色 ID 是程序使用的固定编号，例如 er_shixiong。ID 决定角色配置文件名和素材根目录。ID 不是 LoRA 训练触发词，未来训练时会单独定义 trigger word。</p></div>
+        <div class="concept"><strong>中文提示词和 English Prompt 有什么用？</strong><p>两套提示词表达同一组人物设定。它们都会写入 manifest.jsonl 供追溯；实际发给图像模型的语言由 .env 中 IMAGE_PROMPT_LANGUAGE 指定（zh 或 en）；当前模板默认为 zh。</p></div>
+        <div class="concept"><strong>同一个角色多次生成会覆盖吗？</strong><p>不会。每次生成都会建立独立时间戳目录。只有 latest_run.json 会更新为指向最新一轮；之前的图片、提示词记录和运行配置都会保留。网页默认只预览最新一轮。</p></div>
+        <div class="concept"><strong>同一个角色有多个不同的正面定妆形象，能分别生成侧面照吗？</strong><p>当前版本还不能。现在的25张是正面候选，不是多角度生成；也没有把某张候选注册为 master 的功能。后续会在同一个 character_id 下增加独立 look_id：每个 look 保存自己的 master 和多角度批次，互不混用、不覆盖。</p></div>
+        <div class="concept"><strong>给已有角色补充更多角度会怎样？</strong><p>多角度参考图生成尚未开放，所以当前不能通过“生成25张”完成这件事。功能上线后，每次角度生成会新建独立批次，并记录来源 master、角度、景别和提示词，不覆盖旧图。</p></div>
+        <div class="concept"><strong>图片会自动上传 GitHub 吗？</strong><p>不会。角色 JSON 保存在项目本地 config/characters；大尺寸图片和批次记录保存在 D:\\AI_Assets。GitHub 默认只同步代码和文档，避免大量图片撑大仓库。</p></div>
+        <div class="concept"><strong>图片审查需要 API 吗？</strong><p>不需要项目视觉 API。把图片压缩包上传给 ChatGPT/Gemini 网页版，按 SPEC.md 审查即可。文本模型 API 用于生成人物方案，图像生成 API 用于实际出图。</p></div>
         <p class="hint">本地 API 文档：<a href="/docs" target="_blank" rel="noreferrer">/docs</a></p>
       </div>
     </section>
@@ -378,7 +425,8 @@
         "最近一轮：" + (run.run_id || "") +
         " · 状态：" + (run.status || "unknown") +
         " · 成功：" + (run.success_count ?? "—") +
-        " · 失败：" + (run.failure_count ?? "—");
+        " · 失败：" + (run.failure_count ?? "—") +
+        " · 目录：" + (run.run_dir || "未记录");
       const gallery = $("gallery");
       gallery.innerHTML = "";
       data.images.forEach(item => {

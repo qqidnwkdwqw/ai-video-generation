@@ -37,6 +37,10 @@ def test_home_page_and_health_endpoint(client):
     page = client.get("/")
     assert page.status_code == 200
     assert "AI Character Studio" in page.text
+    assert "不是生成侧面或背面" in page.text
+    assert "Look ID" in page.text
+    assert "IMAGE_PROMPT_LANGUAGE" in page.text
+    assert "latest_run.json" in page.text
     assert client.get("/api/health").json()["status"] == "ok"
 
 
