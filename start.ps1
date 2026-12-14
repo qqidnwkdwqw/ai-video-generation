@@ -23,5 +23,4 @@ Write-Host "本地服务地址：http://127.0.0.1:8000" -ForegroundColor Green
 Write-Host "API 文档：http://127.0.0.1:8000/docs"
 Write-Host "按 Ctrl+C 停止服务。"
 
-Start-Process "http://127.0.0.1:8000"
-& python -m uvicorn src.web_app:app --host 127.0.0.1 --port 8000
+& python -m src.launcher
