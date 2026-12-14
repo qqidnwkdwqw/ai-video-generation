@@ -17,6 +17,13 @@ def _env_int(name: str, default: int, minimum: int = 1) -> int:
     return value
 
 
+def _prompt_language() -> str:
+    value = os.getenv("IMAGE_PROMPT_LANGUAGE", "zh").strip().lower()
+    if value not in {"zh", "en"}:
+        raise ValueError("IMAGE_PROMPT_LANGUAGE 只支持 zh 或 en。")
+    return value
+
+
 @dataclass(frozen=True)
 class Settings:
     """从环境变量读取 API、并发和本地素材目录配置。"""
@@ -26,6 +33,10 @@ class Settings:
     image_base_url: str | None
     vision_api_key: str
     vision_base_url: str | None
+    text_api_key: str
+    text_base_url: str | None
+    text_model: str
+    image_prompt_language: str
     image_model: str
     vision_model: str
     image_size: str
@@ -47,6 +58,10 @@ class Settings:
             image_base_url=os.getenv("IMAGE_BASE_URL", "").strip() or shared_base_url,
             vision_api_key=os.getenv("VISION_API_KEY", "").strip() or openai_key,
             vision_base_url=os.getenv("VISION_BASE_URL", "").strip() or shared_base_url,
+            text_api_key=os.getenv("TEXT_API_KEY", "").strip() or openai_key,
+            text_base_url=os.getenv("TEXT_BASE_URL", "").strip() or shared_base_url,
+            text_model=os.getenv("TEXT_MODEL", "gpt-4o").strip(),
+            image_prompt_language=_prompt_language(),
             image_model=os.getenv("IMAGE_MODEL", "gpt-image-2.5-flare").strip(),
             vision_model=os.getenv("VISION_MODEL", "gpt-4o").strip(),
             image_size=os.getenv("IMAGE_SIZE", "1024x1536").strip(),
@@ -74,6 +89,16 @@ class Settings:
         return AsyncOpenAI(
             api_key=self.vision_api_key,
             base_url=self.vision_base_url,
+            timeout=self.request_timeout,
+            max_retries=0,
+        )
+
+    def create_text_client(self) -> AsyncOpenAI:
+        if not self.text_api_key:
+            raise RuntimeError("缺少 TEXT_API_KEY 或 OPENAI_API_KEY，请先配置 .env。")
+        return AsyncOpenAI(
+            api_key=self.text_api_key,
+            base_url=self.text_base_url,
             timeout=self.request_timeout,
             max_retries=0,
         )
