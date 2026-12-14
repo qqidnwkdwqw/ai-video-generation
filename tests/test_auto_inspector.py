@@ -1,3 +1,5 @@
+import pytest
+
 from src.auto_inspector import (
     InspectionResult,
     InspectionScores,
@@ -47,11 +49,17 @@ def test_good_candidate_passes_first_filter_but_still_requires_human_review():
     assert decision.manual_review_required is True
 
 
-def test_clear_older_appearance_is_rejected():
+def test_clear_over_22_appearance_is_rejected():
     result = make_result(age_appearance="23+", age_confidence=0.95)
     decision = make_decision(result, threshold=50)
     assert decision.passed_auto_filter is False
     assert "older_appearance" in decision.rejection_reasons
+
+
+def test_20_to_22_appearance_is_not_an_age_only_hard_fail():
+    result = make_result(age_appearance="20-22", age_confidence=0.95)
+    decision = make_decision(result, threshold=78)
+    assert decision.passed_auto_filter is True
 
 
 def test_uncertain_age_is_not_automatically_rejected():
@@ -61,11 +69,29 @@ def test_uncertain_age_is_not_automatically_rejected():
     assert decision.manual_review_required is True
 
 
-def test_villain_expression_is_a_hard_fail():
-    result = make_result(hard_fail_flags=["villain_expression"])
+@pytest.mark.parametrize(
+    "flag",
+    [
+        "villain_expression",
+        "upturned_brows",
+        "squinting_eyes",
+        "smirking_expression",
+        "v_shaped_face",
+        "square_face",
+        "heavy_freckles",
+        "plastic_skin",
+        "ornate_cloud_embroidery",
+        "ornate_embroidery",
+        "sheer_fabric",
+        "non_photorealistic_render",
+        "hair_obscures_eyes",
+    ],
+)
+def test_character_specific_red_lines_are_hard_fails(flag):
+    result = make_result(hard_fail_flags=[flag])
     decision = make_decision(result, threshold=50)
     assert decision.passed_auto_filter is False
-    assert "villain_expression" in decision.rejection_reasons
+    assert flag in decision.rejection_reasons
 
 
 def test_low_score_is_rejected():

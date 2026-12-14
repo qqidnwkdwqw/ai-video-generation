@@ -25,12 +25,19 @@ HardFailFlag = Literal[
     "older_appearance",
     "underage_appearance",
     "villain_expression",
+    "upturned_brows",
+    "squinting_eyes",
+    "smirking_expression",
     "v_shaped_face",
+    "square_face",
     "heavy_freckles",
     "plastic_skin",
+    "ornate_cloud_embroidery",
     "ornate_embroidery",
     "sheer_fabric",
     "wrong_robe_color",
+    "non_photorealistic_render",
+    "hair_obscures_eyes",
     "severe_anatomy_defect",
 ]
 
@@ -38,13 +45,13 @@ HardFailFlag = Literal[
 class InspectionScores(BaseModel):
     """各审美维度评分，范围均为 0～10。"""
 
-    age_fit: float = Field(ge=0, le=10, description="18～19 岁少年观感匹配度")
-    facial_harmony: float = Field(ge=0, le=10, description="少年骨相、脸型和五官协调度")
-    expression: float = Field(ge=0, le=10, description="清冷疏离、自然可靠且无反派感")
-    distinctiveness: float = Field(ge=0, le=10, description="是否有自然且不过度的视觉记忆点")
-    outfit: float = Field(ge=0, le=10, description="极简素白真丝古装的符合程度")
-    photorealism: float = Field(ge=0, le=10, description="电影实拍感、皮肤和织物真实度")
-    anatomy: float = Field(ge=0, le=10, description="面部、颈肩和人体结构完整度")
+    age_fit: float = Field(ge=0, le=10, description="18～19 岁少年观感，非 23 岁以上成熟男性、非幼童")
+    facial_harmony: float = Field(ge=0, le=10, description="自然端正的少年骨相，拒绝锥子脸和方正厚重脸")
+    expression: float = Field(ge=0, le=10, description="高岭之花式冷淡疏离、沉稳可靠，无反派表情")
+    distinctiveness: float = Field(ge=0, le=10, description="自然且有记忆点，避免 AI 均值脸")
+    outfit: float = Field(ge=0, le=10, description="极简素白真丝交领长袍，无繁复云纹和廉价网纱")
+    photorealism: float = Field(ge=0, le=10, description="真实人类电影实拍感、毛孔肤色与织物质感")
+    anatomy: float = Field(ge=0, le=10, description="面部、颈肩、发冠和人体结构完整度")
 
 
 class InspectionResult(BaseModel):
@@ -78,24 +85,36 @@ WEIGHTS = {
 }
 
 INSPECTION_INSTRUCTIONS = """
-你是东方写实仙侠电影的选角质检副导演。请只评价输入图片中可见的视觉表现，不推断人物真实身份或真实年龄。
-目标角色：18～19 岁的青年少年剑修（二师兄），不是儿童，也不是 25 岁以上的成熟男性。
+你是东方写实仙侠电影的选角质检副导演。只评价图片中可见的视觉表现，不推断人物真实身份或真实年龄。
 
-必须检查：
-1. 年龄观感：优先判断是否接近 18～19 岁；若无法可靠判断，age_appearance 填 uncertain，降低 age_confidence，不要假装精确。
-2. 眉眼神态：平直舒展的少年俊眉、清亮自然内双眼眸、平直放松唇线；不得眉尾上挑、眼神阴鸷或微眯、嘴角邪魅上扬。
-3. 脸型骨相：自然端正、下颌线清晰流畅、下巴自然收束；拒绝网红锥子脸和方正厚重显老。
-4. 服装：极简洁白高支真丝/绫罗交领长袍，层叠立挺、哑光且有真实织物质感；拒绝繁复云纹刺绣、透明网纱和明显偏色。
-5. 皮肤与画面：保留真实皮肤纹理和微毛孔，不要塑料磨皮，不要密集雀斑；整体为写实电影剧照质感。
-6. 结构：检查面部、耳朵、发冠、脖颈、肩线和衣物是否存在明显生成错误。
+目标角色：18～19 岁的少年剑修（二师兄）。必须有刚迈过少年门槛的清朗感；不能显得 23 岁以上，也不能像未成年儿童。
+气质必须是高岭之花般的冷淡、清贵、疏离，同时沉稳可靠，不得出现阴鸷反派感。
 
-hard_fail_flags 只标记图片中明确、严重违反标准的问题。年龄判断尤其谨慎：
-- 只有视觉上明显成熟且置信度较高时才标 older_appearance。
-- 明显呈现未成年儿童观感时标 underage_appearance。
-- 不确定时不要因年龄单项直接判死刑，交由人工复核。
-- 反派表情、明显锥子脸、密集雀斑、塑料皮肤、繁复刺绣、透明薄纱、错误袍服颜色或严重结构错误，按实际情况标记。
+请逐项检查：
+1. 年龄观感：18～19 岁为目标；23 岁以上的成熟男性观感属于一票否决，未成年儿童观感同样否决。20～22 岁不作为年龄单项硬否决，但应降低 age_fit。若无法可靠判断，填 uncertain 并降低 age_confidence。
+2. 眉眼神态：眉形必须平直舒展，眉尾不得上吊；眼睛清亮、自然内双，不得微眯；唇线平直放松，嘴角不得邪魅上扬。明显反派感、上挑眉、眯眼或邪魅笑均应标记。
+3. 脸型骨相：自然端正的少年骨相，下颌线清晰流畅，下巴清隽微圆；网红锥子脸和方正厚重脸均不符合要求。
+4. 视觉辨识度：避免无特点的 AI 均值脸；允许自然、克制的右侧嘴角黑痣、眼下泪痣或略宽眼距，不得夸张成妆容污点。
+5. 服装：极简素白真丝交领长袍，真实哑光织物质感；繁复云纹刺绣、其他明显繁复刺绣、透明廉价网纱或明显偏色均不符合要求。
+6. 发型与构图：乌黑长发半束、素白玉冠、自然龙须鬓发；头发不得遮挡眉毛和眼睛。应为正面平视胸像、人物直视镜头。
+7. 摄影质感：应像真实人类电影实拍/单反原片，保留真实毛孔、自然肤色过渡和细绒毛；二次元、2.5D 厚涂、3D 渲染、CG、明显磨皮塑料感均不符合要求。
+8. 背景与光线：柔和均匀的自然漫反射光，浅灰基调的简洁虚化背景，远景可有极淡的淡青色云雾山峰轮廓。
+9. 结构：检查五官、耳朵、发冠、脖颈、肩线和衣物是否存在明显生成错误。
 
-请给出客观、克制的评分。不要因为画面华丽就忽略人物不符合设定。评分只代表对当前项目审美标准的匹配度，不是对真实人物的判断。
+hard_fail_flags 只标记图片中明确、严重违反标准的问题：
+- 视觉年龄明显超过 22 岁且判断置信度较高：older_appearance。
+- 明显未成年儿童观感：underage_appearance。
+- 阴鸷反派感：villain_expression。
+- 眉尾明显上吊：upturned_brows；明显眯眼：squinting_eyes；邪魅上扬笑：smirking_expression。
+- 明显网红锥子脸：v_shaped_face；明显方正厚重脸：square_face。
+- 密集雀斑：heavy_freckles；明显磨皮塑料皮肤：plastic_skin。
+- 明显繁复云纹刺绣：ornate_cloud_embroidery；其他严重繁复刺绣：ornate_embroidery。
+- 明显廉价透明网纱：sheer_fabric；袍服明显不是素白：wrong_robe_color。
+- 明显不是写实摄影、而是动漫/厚涂/3D/CG：non_photorealistic_render。
+- 头发遮住眉眼：hair_obscures_eyes；严重人体结构错误：severe_anatomy_defect。
+
+年龄判断必须谨慎：只有视觉上明显超过 22 岁且 age_confidence >= 0.75 时才触发年龄一票否决；不确定时交由人工复核，不要假装精确。
+请客观、克制地评分。评分只代表对当前项目审美标准的匹配度，不是对真实人物的判断。
 """
 
 
@@ -158,7 +177,7 @@ async def _inspect_one(
                         {
                             "role": "user",
                             "content": [
-                                {"type": "text", "text": "请按项目标准检查这张候选定妆照，并返回结构化评分。"},
+                                {"type": "text", "text": "请按二师兄的固定定妆标准检查这张候选图，并返回结构化评分。"},
                                 {"type": "image_url", "image_url": {"url": image_url, "detail": "high"}},
                             ],
                         },

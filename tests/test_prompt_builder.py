@@ -1,26 +1,60 @@
 import json
 from pathlib import Path
 
-from src.prompt_builder import build_candidate_prompts, load_character_config
+import pytest
+
+from src.prompt_builder import (
+    IMAGE_QUALITY_PREFIX,
+    build_candidate_prompts,
+    load_character_config,
+)
 
 CONFIG_PATH = Path("config/characters/er_shixiong.json")
 
 
-def test_character_config_loads():
+def test_character_config_loads_fixed_core_and_separate_variations():
     config = load_character_config(CONFIG_PATH)
     assert config["character_id"] == "er_shixiong"
     assert config["display_name"] == "二师兄"
+    assert "18～19 岁" in config["character_core"]
+    assert "variation_axes" in config
+    assert "facial_memory_detail" in config["variation_axes"]
 
 
-def test_candidate_prompts_are_unique_and_keep_fixed_constraints():
+def test_all_25_prompts_share_quality_prefix_and_fixed_character_core():
     config = load_character_config(CONFIG_PATH)
     prompts = build_candidate_prompts(config, 25)
 
     assert len(prompts) == 25
     assert len({item["prompt"] for item in prompts}) == 25
-    assert all("18～19 岁" in item["prompt"] for item in prompts)
-    assert all("素白" in item["prompt"] for item in prompts)
-    assert all("九宫格" in item["prompt"] for item in prompts)
+
+    for item in prompts:
+        prompt = item["prompt"]
+        assert prompt.startswith(IMAGE_QUALITY_PREFIX)
+        assert "真实人类电影实拍" in prompt
+        assert "单反相机原片直出" in prompt
+        assert "85mm" in prompt
+        assert "9:16" in prompt
+        assert "8K" in prompt
+        assert "18～19 岁" in prompt
+        assert "高岭之花" in prompt
+        assert "素白真丝交领长袍" in prompt
+        assert "九宫格" in prompt
+
+
+def test_first_three_candidates_change_requested_facial_memory_points():
+    config = load_character_config(CONFIG_PATH)
+    prompts = build_candidate_prompts(config, 3)
+
+    facial_profiles = [
+        item["profile"]["facial_memory_detail"]
+        for item in prompts
+    ]
+
+    assert len(set(facial_profiles)) == 3
+    assert "嘴角右侧" in facial_profiles[0]
+    assert "左眼下方" in facial_profiles[1]
+    assert "眼距略宽" in facial_profiles[2]
 
 
 def test_candidate_count_cannot_exceed_variation_combinations():
@@ -29,5 +63,9 @@ def test_candidate_count_cannot_exceed_variation_combinations():
     for values in config["variation_axes"].values():
         combination_count *= len(values)
 
+    assert combination_count == 25
     prompts = build_candidate_prompts(config, combination_count)
     assert len(prompts) == combination_count
+
+    with pytest.raises(ValueError, match="只有 25 种变量组合"):
+        build_candidate_prompts(config, combination_count + 1)
