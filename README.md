@@ -6,9 +6,9 @@
 
 首次配置环境后，双击或在 PowerShell 运行：
 
-```powershell
+\`\`\`powershell
 .\start.ps1
-```
+\`\`\`
 
 浏览器会打开本地 **AI Character Studio**。输入人物描述，即可生成角色方案、双语提示词、正面候选图并运行 AI 初筛。
 
@@ -23,7 +23,13 @@
 - 视觉模型评分、硬性红线筛选和结果归档。
 - 保存双语提示词、生成参数、逐张质检报告和运行记录。
 
-默认素材目录：`D:\AI_Assets\characters\`。自动质检只是初筛，最终 master 由人工确定。
+默认素材目录：\`D:\\AI_Assets\\characters\\\`。自动质检只是初筛，最终 master 由人工确定。
+
+## 代码审查与自动化测试
+
+- AI 代码审查改为 Gemini、ChatGPT 等网页版模型人工执行，不再通过 GitHub Actions 调用模型 API。
+- 完整审查规范和可直接复用的交接提示词见 **[CODE_REVIEW_GUIDE.md](CODE_REVIEW_GUIDE.md)**。
+- GitHub Actions 仍保留 \`tests.yml\`，在 push 和 Pull Request 时自动运行 pytest。
 
 ## 后续开发
 
