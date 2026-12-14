@@ -2,33 +2,54 @@ $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
 
 Write-Host ""
-Write-Host "=== AI Video Generation 环境准备 ===" -ForegroundColor Cyan
+Write-Host "=== AI Video Generation Setup ===" -ForegroundColor Cyan
 
-$pythonVersionText = & python -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"
+# Check that Python is available.
+$pythonCommand = Get-Command python -ErrorAction SilentlyContinue
+if ($null -eq $pythonCommand) {
+    throw "Python was not found. Activate your Conda environment first."
+}
+
+# Read and validate the Python version.
+$pythonVersionText = & python -c 'import sys; print("%d.%d" % sys.version_info[:2])'
 if ($LASTEXITCODE -ne 0) {
-    throw "没有找到可用的 Python。请先安装 Python 3.11，或激活 Conda 环境后重试。"
+    throw "Failed to detect Python version."
 }
 
-$pythonVersion = [version]$pythonVersionText
-if ($pythonVersion -lt [version]"3.10") {
-    throw "当前 Python 版本为 $pythonVersionText，项目要求 Python 3.10 或更新版本，建议使用 3.11。"
+$versionParts = $pythonVersionText.Trim() -split "\."
+if ($versionParts.Count -lt 2) {
+    throw "Invalid Python version: $pythonVersionText"
 }
 
-Write-Host "当前 Python：$pythonVersionText"
-Write-Host "正在安装项目依赖..."
+$pythonMajor = [int]$versionParts[0]
+$pythonMinor = [int]$versionParts[1]
+if ($pythonMajor -lt 3 -or ($pythonMajor -eq 3 -and $pythonMinor -lt 10)) {
+    throw "Python 3.10 or newer is required. Current version: $pythonVersionText"
+}
+
+Write-Host "Python version: $pythonVersionText" -ForegroundColor Green
+
+# Install project dependencies.
+Write-Host "Installing project dependencies..."
 & python -m pip install -r requirements.txt
 if ($LASTEXITCODE -ne 0) {
-    throw "依赖安装失败，请检查网络和 Python 环境。"
+    throw "Dependency installation failed. Check your network and Python environment."
 }
 
-if (-not (Test-Path ".env")) {
-    Copy-Item ".env.example" ".env"
-    Write-Host "已创建 .env。只有人物方案生成和图片生成需要配置文本/图像 API Key；图片审查不需要视觉 API。" -ForegroundColor Yellow
-} else {
-    Write-Host ".env 已存在，未覆盖现有配置。"
+# Create .env only when it does not already exist.
+if (-not (Test-Path -LiteralPath ".env")) {
+    if (-not (Test-Path -LiteralPath ".env.example")) {
+        throw ".env.example was not found."
+    }
+    Copy-Item -LiteralPath ".env.example" -Destination ".env"
+    Write-Host ".env created." -ForegroundColor Green
+}
+else {
+    Write-Host ".env already exists. Existing settings were preserved."
 }
 
 Write-Host ""
-Write-Host "准备完成。可以先运行 .\start.ps1 打开网站。"
-Write-Host "如需生成人物方案或图片，再填写 .env 中的 TEXT_API_KEY / IMAGE_API_KEY。"
-Write-Host "图片检查由 ChatGPT 等网页版模型按 SPEC.md 完成，不需要 VISION_API_KEY。"
+Write-Host "Setup completed successfully." -ForegroundColor Green
+Write-Host "Run .\start.ps1 to launch the application."
+Write-Host "Text and image generation require their respective API keys."
+Write-Host "Image inspection does not require an API key."
