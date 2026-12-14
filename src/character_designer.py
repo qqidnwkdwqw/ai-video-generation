@@ -107,6 +107,8 @@ def validate_character_config(
         )
     config["character_id"] = normalized_id
     config["display_name"] = config["display_name"].strip()
+    if not config["display_name"]:
+        raise ValueError("display_name 不能为空。")
 
     axes = config.get("variation_axes")
     axes_en = config.get("variation_axes_en")

@@ -1,42 +1,40 @@
 # AI Video Generation
 
-东方写实仙侠短剧的 AI 角色资产生产项目。当前先完成二师兄的角色海选与自动质检。
+东方写实仙侠短剧人物资产生产项目。目标是从自然语言人物描述开始，自动完成正面定妆海选、多角度数据集、质检和归档。
 
 ## 快速开始
 
-首次使用请查看 **[快速使用说明](USAGE.md)**，按步骤配置 API 后即可运行。
-
-最常用的命令：
+首次使用查看 **[快速使用说明](USAGE.md)**。
 
 ```powershell
-# 免费预览 25 组提示词
-python -m src.app preview --count 25
+# 交互式描述并创建新人物（调用文本模型）
+python -m src.app design-character
 
-# 生成 3 张测试图
-python -m src.app cast-test
+# 预览指定人物的 25 组中英文提示词（不产生生图费用）
+python -m src.app preview --character er_shixiong --count 25
 
-# 自动质检最近一轮
-python -m src.app inspect-latest
+# 生成 3 张测试候选图
+python -m src.app cast-test --character er_shixiong
 
-# 一条命令完成 3 张生成和质检
-python -m src.app test-flow
+# 质检最近一轮
+python -m src.app inspect-latest --character er_shixiong
 
-# 正式生成 25 张候选图
-python -m src.app cast-prod
+# 生成 3 张并自动质检
+python -m src.app test-flow --character er_shixiong
 ```
 
-## 当前功能
+## 当前能力
 
-- 按角色配置批量生成独立候选定妆照。
-- 自动记录每轮使用的模型、参数、提示词和生成状态。
-- 自动导出严格 9:16 图片，原始图片不会被覆盖。
-- 视觉模型按角色标准评分，并归档通过/淘汰结果。
-- 图像 API 和视觉 API 支持分别配置 Key 与 OpenAI-compatible Base URL。
+- 自然语言人物描述转换为结构化双语角色配置。
+- 自动生成中文和英文正面定妆提示词。
+- 正面候选图异步批量生成、限流、重试和 9:16 导出。
+- 视觉模型评分、硬性红线筛选和结果归档。
+- 保存生成参数、双语提示词、逐张质检报告和运行记录。
 
-默认素材目录：`D:\AI_Assets\characters\er_shixiong\casting\`。
+默认素材目录：`D:\AI_Assets\characters\`。自动质检只是初筛，最终 master 由人工确定。
 
-自动质检结果只用于初筛，最终角色仍由人工确定。
+## 开发原则
 
-## 项目规划
+先保证人物身份和图像质量，再扩大生成数量。后续在现有项目内继续开发 master 管理、多角度参考图生成、多角度专用质检、Caption 和数据集打包。
 
-整体制作阶段与后续 LoRA、ComfyUI、图生视频规划见 [PROJECT_PLAN.md](PROJECT_PLAN.md)。
+项目规划见 [PROJECT_PLAN.md](PROJECT_PLAN.md)。

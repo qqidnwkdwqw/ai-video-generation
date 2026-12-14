@@ -129,6 +129,7 @@ async def _generate_one(
             "model": settings.image_model,
             "size": settings.image_size,
             "quality": settings.image_quality,
+            "used_prompt_language": settings.image_prompt_language,
             "error": None,
         }
     except Exception as exc:
@@ -143,6 +144,7 @@ async def _generate_one(
             "model": settings.image_model,
             "size": settings.image_size,
             "quality": settings.image_quality,
+            "used_prompt_language": settings.image_prompt_language,
             "error": f"{type(exc).__name__}: {exc}",
         }
 
