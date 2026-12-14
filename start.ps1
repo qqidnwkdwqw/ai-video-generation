@@ -43,7 +43,7 @@ $filteredLines = @(
 )
 
 if ($filteredLines.Count -ne $envLines.Count) {
-    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
     [System.IO.File]::WriteAllLines($envPath, [string[]]$filteredLines, $utf8NoBom)
     Write-Host "Removed obsolete visual-inspection API settings." -ForegroundColor Green
 }
