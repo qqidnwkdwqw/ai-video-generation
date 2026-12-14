@@ -10,19 +10,18 @@ if ($null -eq $pythonCommand) {
     throw "Python was not found. Activate your Conda environment first."
 }
 
-# Read and validate the Python version.
-$pythonVersionText = & python -c 'import sys; print("%d.%d" % sys.version_info[:2])'
+# Read Python version from the standard command output.
+$pythonVersionOutput = & python --version 2>&1
 if ($LASTEXITCODE -ne 0) {
-    throw "Failed to detect Python version."
+    throw "Failed to run python --version."
+}
+$pythonVersionText = ($pythonVersionOutput | Out-String).Trim()
+if ($pythonVersionText -notmatch "^Python\s+(\d+)\.(\d+)") {
+    throw "Could not parse Python version: $pythonVersionText"
 }
 
-$versionParts = $pythonVersionText.Trim() -split "\."
-if ($versionParts.Count -lt 2) {
-    throw "Invalid Python version: $pythonVersionText"
-}
-
-$pythonMajor = [int]$versionParts[0]
-$pythonMinor = [int]$versionParts[1]
+$pythonMajor = [int]$Matches[1]
+$pythonMinor = [int]$Matches[2]
 if ($pythonMajor -lt 3 -or ($pythonMajor -eq 3 -and $pythonMinor -lt 10)) {
     throw "Python 3.10 or newer is required. Current version: $pythonVersionText"
 }
