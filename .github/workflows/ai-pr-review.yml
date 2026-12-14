@@ -35,7 +35,10 @@ jobs:
           set -euo pipefail
           git fetch --no-tags origin main
           git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head:refs/remotes/origin/pr-${PR_NUMBER}"
-          git diff --no-ext-diff --unified=3 "origin/main...refs/remotes/origin/pr-${PR_NUMBER}" > "$RUNNER_TEMP/pr.diff"
+          PR_HEAD_SHA="$(git rev-parse "refs/remotes/origin/pr-${PR_NUMBER}")"
+          # 仅移动 Git 的 HEAD 指针，不检出或执行 PR 分支代码。
+          git update-ref --no-deref HEAD "$PR_HEAD_SHA"
+          git diff --no-ext-diff --unified=3 origin/main...HEAD > "$RUNNER_TEMP/pr.diff"
           git show origin/main:SPEC.md > "$RUNNER_TEMP/SPEC.md"
 
       - name: Review with gpt-4o and comment on PR
