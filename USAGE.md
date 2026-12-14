@@ -1,10 +1,10 @@
 # 快速使用
 
-目标是：描述人物 → 生成双语提示词 → 批量生成正面候选 → AI 初筛 → 人工确定 master。
+大多数操作都可以在本地网页完成，不需要直接操作 Python 文件。
 
 ## 1. 首次准备
 
-在项目根目录打开 PowerShell，激活项目使用的 Python/Conda 环境，然后运行：
+在项目根目录打开 PowerShell，激活项目使用的 Python/Conda 环境，运行：
 
 ```powershell
 .\setup.ps1
@@ -17,74 +17,59 @@
 
 如果三种服务使用不同供应商，可分别填写 `TEXT_API_KEY/TEXT_BASE_URL`、`IMAGE_API_KEY/IMAGE_BASE_URL`、`VISION_API_KEY/VISION_BASE_URL`。
 
-文本模型默认 `gpt-4o`，可通过 `TEXT_MODEL` 修改。图片生成默认使用中文提示词；将 `IMAGE_PROMPT_LANGUAGE=en` 可切换为英文。
+默认文本模型和视觉模型为 `gpt-4o`。图片生成默认使用中文提示词；如需英文生图，可设置 `IMAGE_PROMPT_LANGUAGE=en`。
 
-## 2. 创建新人物
+## 2. 启动网页工具
 
-运行：
-
-```powershell
-python -m src.app design-character
-```
-
-直接输入人物描述，可以分多行。描述完成后，单独输入 `END` 并回车。
-
-程序会调用文本模型，自动整理人物设定、负面约束和两组各五项的细节变量，生成 25 组中英文提示词，并保存角色 JSON。程序会显示角色 ID 和下一步命令。
-
-也可以从 UTF-8 文本文件读取描述：
+在项目根目录运行：
 
 ```powershell
-python -m src.app design-character --description-file .\character_brief.txt
+.\start.ps1
 ```
 
-默认不会覆盖已有角色配置。只有明确需要覆盖时才添加 `--overwrite`。
+浏览器会打开 `http://127.0.0.1:8000`。服务只监听本机，不会主动暴露到局域网或公网。关闭 PowerShell 窗口或按 Ctrl+C 即可停止。
 
-## 3. 预览提示词（不调用图像 API）
+## 3. 创建人物
 
-将下面的 `er_shixiong` 换成创建角色时显示的 ID：
+1. 在“描述人物”输入框中，用自然语言描述人物。
+2. 点击“生成角色方案与双语提示词”。
+3. 检查角色名称、AI 补全说明，以及中文和英文提示词。
+4. 确认后点击“确认保存角色配置”。
 
-```powershell
-python -m src.app preview --character er_shixiong --count 25
-```
+保存前可以放弃方案；保存时默认不会覆盖已有角色配置。
 
-预览结果同时包含中文和英文版本，不调用图像 API，不产生生图费用。
+## 4. 生成正面候选图
 
-## 4. 生成 3 张测试图
+选择角色后：
 
-```powershell
-python -m src.app cast-test --character er_shixiong
-```
+- 点击“预览25组双语提示词”：只预览，不调用生图 API。
+- 点击“生成3张测试图”：先小批量验证。
+- 确认效果后点击“正式生成25张”。
 
-## 5. 自动质检最近一轮
+生成任务会调用图像 API，按供应商实际价格计费。
 
-```powershell
-python -m src.app inspect-latest --character er_shixiong
-```
+## 5. AI 自动质检
 
-也可以一条命令完成 3 张测试生成和自动质检：
+点击“AI质检最近一轮”。系统会检查年龄观感、表情、脸型、服装、摄影真实性和结构问题，并将图片归档为通过或淘汰。
 
-```powershell
-python -m src.app test-flow --character er_shixiong
-```
+质检会调用视觉 API，按供应商实际价格计费。淘汰图片暂时保留，不会永久删除。AI 初筛通过不等于最终定角。
 
-生成和质检会调用对应 API，按供应商实际价格计费。
-
-## 6. 正式生成候选图
-
-```powershell
-python -m src.app cast-prod --character er_shixiong --count 25
-```
-
-## 结果在哪里
+## 6. 图片与记录保存位置
 
 默认输出到 `D:\AI_Assets\characters\角色ID\casting\`。
 
 - `candidates/`：原始候选图。
-- `exports/9x16/`：严格 9:16 的导出图，原图不覆盖。
+- `exports/9x16/`：严格 9:16 导出图，原图不覆盖。
 - `approved/`：AI 初筛通过。
-- `rejected/`：AI 判定淘汰，暂不永久删除。
-- `reports/`：逐张质检报告和汇总结果。
-- `manifest.jsonl`：双语提示词、生成状态和图片记录。
-- `run_config.json`：模型、参数和本轮运行信息。
+- `rejected/`：AI 判定淘汰。
+- `reports/`：逐张质检报告。
+- `manifest.jsonl`：中英文提示词和生成记录。
+- `run_config.json`：模型与运行参数。
 
-**重要：** AI 初筛通过不等于最终定角。最终 master 仍由你选择；多角度身份一致性生成和数据集打包尚在后续开发中。
+角色配置保存在项目的 `config/characters/`。
+
+## 7. API
+
+本地服务同时提供 HTTP API，接口说明可在运行后打开 `http://127.0.0.1:8000/docs`。一般使用网页即可，不需要手动调用 API。
+
+**当前版本范围：** 已支持人物描述、双语提示词、正面候选生成、图片查看和 AI 初筛。master 选择与版本锁定、多角度参考图生成、多角度质检、Caption 和数据集打包仍在后续开发。
