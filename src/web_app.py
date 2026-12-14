@@ -25,8 +25,7 @@ app = FastAPI(
 
 class DesignRequest(BaseModel):
     description: str = Field(min_length=1, max_length=12000)
-    character_id: str | None = None
-    display_name: str | None = None
+    display_name: str = Field(min_length=1, max_length=80)
 
 
 class SaveCharacterRequest(BaseModel):
@@ -94,8 +93,12 @@ async def design_character(request: DesignRequest) -> dict:
     try:
         config = await design_character_config(
             description=request.description,
-            character_id=request.character_id,
             display_name=request.display_name,
+        )
+        from src.character_designer import unique_character_id
+
+        config["character_id"] = unique_character_id(
+            config["display_name"], CHARACTER_CONFIG_DIR
         )
         preview = build_candidate_prompts(config, 1)[0]
         return {
@@ -116,10 +119,18 @@ async def design_character(request: DesignRequest) -> dict:
 
 @app.post("/api/characters/save")
 def save_character(request: SaveCharacterRequest) -> dict[str, str]:
-    from src.character_designer import save_character_config, validate_character_config
+    from src.character_designer import (
+        save_character_config,
+        unique_character_id,
+        validate_character_config,
+    )
 
     try:
         config = validate_character_config(request.config)
+        # 保存前再次分配 ID，避免方案生成后出现重名冲突。
+        config["character_id"] = unique_character_id(
+            config["display_name"], CHARACTER_CONFIG_DIR
+        )
         path = save_character_config(
             config,
             CHARACTER_CONFIG_DIR,

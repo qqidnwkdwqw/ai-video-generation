@@ -5,7 +5,44 @@ import re
 from pathlib import Path
 from typing import Any
 
+from pypinyin import lazy_pinyin
+
 CHARACTER_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+
+
+def character_id_from_name(display_name: str) -> str:
+    """将角色中文称号转换为稳定、可读的拼音 ID。"""
+    name = display_name.strip()
+    if not name:
+        raise ValueError("角色名称不能为空。")
+
+    segments = re.findall(r"[\u4e00-\u9fff]+|[A-Za-z0-9]+", name)
+    tokens = []
+    for segment in segments:
+        if re.fullmatch(r"[\u4e00-\u9fff]+", segment):
+            tokens.append("".join(lazy_pinyin(segment)).lower())
+        else:
+            tokens.append(segment.lower())
+
+    slug = re.sub(r"[^a-z0-9]+", "_", "_".join(tokens)).strip("_")
+    if not slug:
+        slug = "character"
+    if slug[0].isdigit():
+        slug = "character_" + slug
+    return slug[:64].rstrip("_-")
+
+
+def unique_character_id(display_name: str, characters_dir: str | Path) -> str:
+    """根据角色名称生成未占用的 ID；重名时自动追加序号。"""
+    base_id = character_id_from_name(display_name)
+    directory = Path(characters_dir)
+    candidate = base_id
+    suffix = 2
+    while (directory / f"{candidate}.json").exists():
+        suffix_text = f"_{suffix}"
+        candidate = base_id[: 64 - len(suffix_text)].rstrip("_-") + suffix_text
+        suffix += 1
+    return candidate
 
 CHARACTER_DESIGN_SYSTEM_PROMPT = """
 你是影视角色视觉开发师，负责把用户的自然语言人物描述整理为可供 AI 图像生产管线使用的角色配置。
@@ -178,6 +215,15 @@ async def design_character_config(
 
     content = response.choices[0].message.content
     config = _extract_json_object(content or "")
+
+    # 用户输入的角色称号优先；内部 ID 由程序统一生成。
+    if display_name is not None:
+        config["display_name"] = display_name.strip()
+    if character_id is not None:
+        config["character_id"] = character_id.strip()
+    else:
+        config["character_id"] = character_id_from_name(config.get("display_name", ""))
+
     config = validate_character_config(config, character_id, display_name)
     config["source_description"] = description
     return config
