@@ -33,7 +33,7 @@ python -m src.app cast-prod
 - 视觉模型按角色标准评分，并归档通过/淘汰结果。
 - 图像 API 和视觉 API 支持分别配置 Key 与 OpenAI-compatible Base URL。
 
-默认素材目录：`D:\\AI_Assets\\characters\\er_shixiong\\casting\\`。
+默认素材目录：`D:\AI_Assets\characters\er_shixiong\casting\`。
 
 自动质检结果只用于初筛，最终角色仍由人工确定。
 
