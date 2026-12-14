@@ -5,6 +5,8 @@ import pytest
 
 from src.character_designer import (
     _extract_json_object,
+    character_id_from_name,
+    unique_character_id,
     save_character_config,
     validate_character_config,
 )
@@ -29,6 +31,16 @@ def sample_config():
         },
         "design_notes": [],
     }
+
+
+def test_character_id_is_generated_from_role_name(tmp_path: Path):
+    assert character_id_from_name("二师兄") == "ershixiong"
+    assert character_id_from_name("小师妹") == "xiaoshimei"
+    assert character_id_from_name("大师姐") == "dashijie"
+    assert character_id_from_name("师尊") == "shizun"
+
+    (tmp_path / "ershixiong.json").write_text("{}", encoding="utf-8")
+    assert unique_character_id("二师兄", tmp_path) == "ershixiong_2"
 
 
 def test_extract_json_object_accepts_markdown_fence():

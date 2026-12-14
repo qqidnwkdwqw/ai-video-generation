@@ -37,10 +37,13 @@ def test_home_page_and_health_endpoint(client):
     page = client.get("/")
     assert page.status_code == 200
     assert "AI Character Studio" in page.text
-    assert "不是生成侧面或背面" in page.text
-    assert "Look ID" in page.text
-    assert "IMAGE_PROMPT_LANGUAGE" in page.text
+    assert "多角度素材生成" in page.text
+    assert "尚未开放" in page.text
+    assert "角色称号 / 名称" in page.text
+    assert 'id="characterId"' not in page.text
     assert "latest_run.json" in page.text
+    assert "预览不会写入文件" in page.text
+    assert "tree-list" in page.text
     assert client.get("/api/health").json()["status"] == "ok"
 
 
@@ -50,13 +53,13 @@ def test_save_list_and_preview_character(client):
         json={"config": sample_config(), "overwrite": False},
     )
     assert response.status_code == 200
-    assert response.json()["character_id"] == "young_swordsman"
+    assert response.json()["character_id"] == "shaonianjianxiu"
 
     characters = client.get("/api/characters").json()
     assert characters[0]["display_name"] == "少年剑修"
 
     preview = client.post(
-        "/api/characters/young_swordsman/preview",
+        "/api/characters/shaonianjianxiu/preview",
         json={"count": 25},
     )
     assert preview.status_code == 200
@@ -65,10 +68,14 @@ def test_save_list_and_preview_character(client):
     assert "prompt_en" in preview.json()["prompts"][0]
 
 
-def test_save_rejects_overwrite_without_explicit_permission(client):
-    client.post("/api/characters/save", json={"config": sample_config()})
-    response = client.post("/api/characters/save", json={"config": sample_config()})
-    assert response.status_code == 409
+def test_save_assigns_suffix_when_role_name_is_reused(client):
+    first = client.post("/api/characters/save", json={"config": sample_config()})
+    second = client.post("/api/characters/save", json={"config": sample_config()})
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first.json()["character_id"] == "shaonianjianxiu"
+    assert second.json()["character_id"] == "shaonianjianxiu_2"
 
 
 def test_preview_rejects_unsafe_character_id(client):
