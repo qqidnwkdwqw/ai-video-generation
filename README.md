@@ -1,87 +1,29 @@
 # AI Video Generation
 
-东方写实仙侠短剧的 AI 角色资产生产项目。当前优先完成二师兄的角色海选与自动质检，再扩展其他角色。
+一个以**写实人物一致性**为核心的 AI 短视频生成实践项目。
 
-## 当前开发阶段
+## 项目目标
 
-阶段一：Windows + Python + 云端 API，批量生成角色候选图并自动质检。
+先完成单个虚拟人物从形象设计、数据准备、LoRA 训练到图生视频的完整流程，制作 9:16、时长小于 10 秒的短视频。流程稳定后，再扩展更多人物。
 
-阶段二：RTX 5080 到位后部署 ComfyUI、人物 LoRA 和图生视频模型。
+## 整体流程
 
-## 当前已实现
+1. **人物定妆**：选择生图工具，生成并确定人物基准形象。
+2. **数据集制作**：围绕基准图生成不同角度、景别和场景的图片，筛选身份一致的样本。
+3. **图片标注**：为训练图片编写 Caption，整理训练数据。
+4. **LoRA 训练**：先用云端 GPU 做小规模训练验证，保存训练参数和模型。
+5. **本地生成**：新电脑到位后，在 ComfyUI 中加载底模和 LoRA，生成分镜图。
+6. **图生视频**：使用 I2V 模型生成短片段，按需要进行超分、插帧和剪辑。
+7. **结果归档**：记录使用的模型、工作流、参数、问题和最终效果。
 
-- **角色海选**：异步并发生成独立候选定妆照，不生成九宫格。
-- **视觉质检**：调用视觉模型按项目审美标准输出结构化评分。
-- **自动归档**：通过初筛的图片进入 `approved/`，淘汰图片进入 `rejected/`；质检接口异常或解析失败的图片留在 `candidates/`。
-- **角色配置**：固定世界观与服化道约束和可变化的面部/发型细节分离，后续可增加其他角色 JSON。
-- **API 配置**：支持图像与视觉 API 分别配置 Key 和 OpenAI-compatible Base URL。
+## 项目文档
 
-`approved/` 仅表示通过自动初筛，仍须人工确定最终角色。
+详细规划、候选技术路线和前期准备统一记录在 [PROJECT_PLAN.md](PROJECT_PLAN.md)。
 
-## 环境准备（Windows / PowerShell）
+## 当前状态
 
-建议 Python 3.11 或更新版本。
+**项目初始化完成，尚未开始人物生成。** 当前模型均为候选方案，需结合许可证、软件兼容性和实际显存表现验证后再确定。
 
-```powershell
-git clone https://github.com/qqidnwkdwqw/ai-video-generation.git
-cd ai-video-generation
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env
-```
+## 记录原则
 
-编辑 `.env`，填入 API Key。若使用国内中转服务，配置 `OPENAI_BASE_URL`；也可以分别配置 `IMAGE_BASE_URL` 和 `VISION_BASE_URL`。
-
-## 运行
-
-先只检查提示词，不产生 API 费用：
-
-```powershell
-python -m src.casting_pipeline --count 25 --dry-run
-```
-
-正式生成 25 张独立候选图：
-
-```powershell
-python -m src.casting_pipeline --count 25
-```
-
-程序会打印本轮输出目录，例如：
-
-`D:\AI_Assets\characters\er_shixiong\casting\20261214_120000`
-
-将实际打印的目录传给视觉质检：
-
-```powershell
-python -m src.auto_inspector --run-dir "D:\AI_Assets\characters\er_shixiong\casting\实际运行目录"
-```
-
-运行测试：
-
-```powershell
-pytest -q
-```
-
-## 输出目录
-
-```text
-D:\AI_Assets/
-└── characters/
-    └── er_shixiong/
-        └── casting/
-            └── <run_id>/
-                ├── candidates/    # 原始候选图；质检失败的接口请求也会保留
-                ├── approved/      # 自动初筛通过，等待人工定角
-                ├── rejected/      # 自动初筛淘汰
-                ├── reports/       # 单图 JSON 和汇总 JSONL
-                └── manifest.jsonl # 生成提示词、请求状态和文件记录
-```
-
-## 主要配置
-
-见 `.env.example`。图像与视觉 API 可使用不同的 Key / Base URL；并发数、重试次数、模型名称、输出尺寸和自动通过分数线均可配置。
-
-## 项目规划
-
-完整背景、角色美学约束和后续阶段统一维护在 [PROJECT_PLAN.md](PROJECT_PLAN.md)。
+仓库主要保存文档、提示词、Caption、工作流配置和实验结果说明。大型模型权重、原始图片及视频默认保存在本地，不直接提交 Git。
