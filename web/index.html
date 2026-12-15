@@ -378,6 +378,7 @@
     activeLookId = null;
     activeLooks = [];
     $("lookSelect").innerHTML = "";
+    $("lookRunSelect").innerHTML = "";
     $("masterCard").classList.add("hidden");
     $("masterEmpty").classList.remove("hidden");
     $("castingGallery").innerHTML = "";
@@ -530,6 +531,11 @@
       option.value = "";
       option.textContent = "尚未创建 Master";
       select.appendChild(option);
+      const runOption = document.createElement("option");
+      runOption.value = "";
+      runOption.textContent = "尚无历史批次";
+      $("lookRunSelect").innerHTML = "";
+      $("lookRunSelect").appendChild(runOption);
       activeLookId = null;
       $("masterCard").classList.add("hidden");
       $("masterEmpty").classList.remove("hidden");
