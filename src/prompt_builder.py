@@ -164,24 +164,55 @@ def build_candidate_prompt(config: dict[str, Any], index: int) -> tuple[str, dic
     return _build_candidate_prompt_language(config, index, "zh")
 
 
-def build_candidate_prompts(config: dict[str, Any], count: int) -> list[dict[str, Any]]:
-    """生成指定数量的中英文候选提示词，并提前检查变量组合数量。"""
-    if count < 1:
-        raise ValueError("候选数量必须至少为 1。")
+def build_candidate_prompts(
+    config: dict[str, Any],
+    count: int,
+    start_index: int = 0,
+) -> list[dict[str, Any]]:
+    """生成指定数量的双语候选提示词；超过变量组合数时从头循环并标记重采样轮次。"""
+    if not 1 <= count <= 100:
+        raise ValueError("单次候选数量必须在 1～100 之间。")
+    if start_index < 0:
+        raise ValueError("start_index 不能小于 0。")
 
     combination_count = prod(len(values) for values in config["variation_axes"].values())
-    if count > combination_count:
-        raise ValueError(
-            f"请求生成 {count} 张，但当前角色配置只有 {combination_count} 种变量组合。"
+    prompts = []
+
+    for offset in range(count):
+        global_index = start_index + offset
+        variation_index = global_index % combination_count
+        variation_round = global_index // combination_count
+
+        prompt, profile = _build_candidate_prompt_language(
+            config, variation_index, "zh"
+        )
+        prompt_en, profile_en = _build_candidate_prompt_language(
+            config, variation_index, "en"
         )
 
-    prompts = []
-    for index in range(count):
-        prompt, profile = _build_candidate_prompt_language(config, index, "zh")
-        prompt_en, profile_en = _build_candidate_prompt_language(config, index, "en")
+        # 变量组合耗尽后允许随机重采样；明确标记独立样本，避免误认为新变量组合。
+        if variation_round:
+            prompt += (
+                f"\n\n【独立重采样】这是第 {global_index + 1} 张独立候选，"
+                "本轮细节组合已在前一轮出现。请重新生成一张独立摄影样本，"
+                "允许自然、轻微的拍摄瞬间差异，但必须严格保持同一人物身份、"
+                "年龄观感、脸型骨相、五官、发型、服装和正面胸像构图。"
+                "不得复制已有图片，不得创造新人物。"
+            )
+            prompt_en += (
+                f"\n\nIndependent resampling instance #{global_index + 1}. "
+                "This controlled detail combination has appeared in an earlier round. "
+                "Create a fresh independent photographic sample with only subtle natural "
+                "capture differences. Preserve exactly the same identity, age appearance, "
+                "facial structure, features, hairstyle, outfit, and frontal chest-up framing. "
+                "Do not reproduce an existing image or invent another person."
+            )
+
         prompts.append(
             {
-                "candidate_index": index + 1,
+                "candidate_index": global_index + 1,
+                "variation_index": variation_index + 1,
+                "variation_round": variation_round + 1,
                 "prompt": prompt,
                 "prompt_en": prompt_en,
                 "profile": profile,

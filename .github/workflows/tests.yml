@@ -17,6 +17,22 @@ jobs:
           python-version: "3.11"
           cache: "pip"
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check frontend JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          html = Path("web/index.html").read_text(encoding="utf-8")
+          script = html.split("<script>", 1)[1].split("</script>", 1)[0]
+          Path("/tmp/character-studio.js").write_text(script, encoding="utf-8")
+          PY
+          node --check /tmp/character-studio.js
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip

@@ -94,3 +94,48 @@ def test_visual_inspection_api_and_button_are_removed(client):
     page = client.get("/")
     assert "inspectBtn" not in page.text
     assert "AI质检最近一轮" not in page.text
+
+
+def test_reference_run_history_can_be_browsed(client):
+    app_client, config_dir, assets_root = client
+    save_test_character(config_dir)
+    make_casting_candidate(assets_root)
+    created = app_client.post(
+        "/api/characters/young_swordsman/looks",
+        json={"source_run_id": RUN_ID, "source_file_name": "candidate_001.png"},
+    )
+    assert created.status_code == 200
+
+    look_dir = (
+        assets_root / "characters" / "young_swordsman" / "looks" / "look_001"
+    )
+    run_id = "20261215_091000_123456"
+    run_dir = look_dir / "views" / run_id
+    candidates = run_dir / "candidates"
+    candidates.mkdir(parents=True)
+    Image.new("RGB", (1024, 1536), "gray").save(candidates / "left_45_001.png")
+    (run_dir / "run_config.json").write_text(
+        json.dumps(
+            {
+                "run_id": run_id,
+                "requested_count": 1,
+                "success_count": 1,
+                "failure_count": 0,
+                "status": "completed",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    history = app_client.get(
+        "/api/characters/young_swordsman/looks/look_001/runs?mode=views"
+    )
+    assert history.status_code == 200
+    assert history.json()["runs"][0]["run_id"] == run_id
+
+    detail = app_client.get(
+        f"/api/characters/young_swordsman/looks/look_001/runs/{run_id}?mode=views"
+    )
+    assert detail.status_code == 200
+    assert detail.json()["images"][0]["file_name"] == "left_45_001.png"
+    assert app_client.get(detail.json()["images"][0]["url"]).status_code == 200

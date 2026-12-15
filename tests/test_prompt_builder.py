@@ -78,15 +78,30 @@ def test_first_three_candidates_change_requested_facial_memory_points():
     assert "眼距略宽" in facial_profiles[2]
 
 
-def test_candidate_count_cannot_exceed_variation_combinations():
+def test_candidate_count_can_exceed_25_with_independent_resampling():
     config = load_character_config(CONFIG_PATH)
-    combination_count = 1
-    for values in config["variation_axes"].values():
-        combination_count *= len(values)
+    prompts = build_candidate_prompts(config, 50)
 
-    assert combination_count == 25
-    prompts = build_candidate_prompts(config, combination_count)
-    assert len(prompts) == combination_count
+    assert len(prompts) == 50
+    assert prompts[0]["variation_round"] == 1
+    assert prompts[24]["variation_round"] == 1
+    assert prompts[25]["variation_round"] == 2
+    assert prompts[25]["candidate_index"] == 26
+    assert prompts[25]["variation_index"] == 1
+    assert "独立重采样" in prompts[25]["prompt"]
+    assert "Independent resampling" in prompts[25]["prompt_en"]
+    assert prompts[0]["prompt"] != prompts[25]["prompt"]
 
-    with pytest.raises(ValueError, match="只有 25 种变量组合"):
-        build_candidate_prompts(config, combination_count + 1)
+
+def test_candidate_generation_supports_continuation_offset():
+    config = load_character_config(CONFIG_PATH)
+    prompts = build_candidate_prompts(config, 3, start_index=25)
+
+    assert [item["candidate_index"] for item in prompts] == [26, 27, 28]
+    assert all(item["variation_round"] == 2 for item in prompts)
+
+
+def test_candidate_count_is_limited_to_100_per_run():
+    config = load_character_config(CONFIG_PATH)
+    with pytest.raises(ValueError, match="1～100"):
+        build_candidate_prompts(config, 101)

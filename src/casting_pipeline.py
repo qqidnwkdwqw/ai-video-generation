@@ -6,6 +6,7 @@ import base64
 import json
 import logging
 import random
+from math import prod
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
@@ -154,15 +155,18 @@ async def generate_casting(
     count: int = 25,
     concurrency: int | None = None,
     dry_run: bool = False,
+    start_index: int = 0,
 ) -> Path | None:
     """执行一轮角色海选，返回本轮素材目录。"""
     if not 1 <= count <= 100:
-        raise ValueError("单次海选数量必须在 1～100 之间，建议先生成 20～30 张。")
+        raise ValueError("单次海选数量必须在 1～100 之间。")
     if concurrency is not None and concurrency < 1:
         raise ValueError("并发数必须至少为 1。")
+    if start_index < 0:
+        raise ValueError("start_index 不能小于 0。")
 
     config = load_character_config(character_config_path)
-    prompts = build_candidate_prompts(config, count)
+    prompts = build_candidate_prompts(config, count, start_index=start_index)
 
     # 预览提示词不需要加载 API SDK、配置或 API Key。
     if dry_run:
@@ -198,6 +202,10 @@ async def generate_casting(
         "image_prompt_language": settings.image_prompt_language,
         "export_aspect_ratio": "9:16",
         "requested_count": count,
+        "variation_start_index": start_index,
+        "variation_combination_count": prod(
+            len(values) for values in config["variation_axes"].values()
+        ),
         "image_concurrency": actual_concurrency,
         "started_at": started_at,
         "status": "running",
